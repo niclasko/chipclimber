@@ -1,8 +1,0 @@
-setup.py
-tinytransformer/__init__.py
-tinytransformer.egg-info/PKG-INFO
-tinytransformer.egg-info/SOURCES.txt
-tinytransformer.egg-info/dependency_links.txt
-tinytransformer.egg-info/top_level.txt
-tinytransformer/models/__init__.py
-tinytransformer/models/tiny_transformer.py
