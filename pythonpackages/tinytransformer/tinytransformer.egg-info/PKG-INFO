@@ -1,0 +1,7 @@
+Metadata-Version: 2.1
+Name: tinytransformer
+Version: 0.0.0
+Summary: A tiny transformer model for educational purposes
+Home-page: https://github.com/niclasko/TinyTransformer
+Author: Niclas Kjäll-Ohlsson
+License: MIT
