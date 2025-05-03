@@ -19,7 +19,7 @@ class MidiGenerator:
         for _ in range(max_length):
             with torch.no_grad():
                 logits: torch.Tensor = self.model(ids)
-                logits = logits[0, -1] / temperature
+                logits = logits[0, -1] / (temperature + 1e-6)
                 probs: torch.Tensor = torch.softmax(logits, dim=-1)
                 next: torch.types.Number = torch.multinomial(probs, num_samples=1).item()
             ids = torch.cat([ids, torch.tensor([[next]], device=self.device)], dim=1)
