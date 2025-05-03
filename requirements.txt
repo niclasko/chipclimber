@@ -1,7 +1,11 @@
 # Editable packages
 -e ./pythonpackages/tinytransformer
 
-torch
 numpy
 miditok
 pydantic
+symusic
+--index-url https://download.pytorch.org/whl/cu118
+torch
+torchvision
+torchaudio

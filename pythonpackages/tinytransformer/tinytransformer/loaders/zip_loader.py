@@ -10,7 +10,7 @@ from zipfile import ZipFile
 DATASET_URL: str = "https://drive.usercontent.google.com/download?id=1w2uo1Cmio4gz6nGUhZOtzF54kPkoKyo7&export=download&authuser=0"
 FILE_NAME: str = "_zip_loader_file"
 EXTRACT_DIR: str = "nesmdb"
-OUTPUT: Path = Path(__file__).parents[2] / "data" / "midi" / EXTRACT_DIR
+OUTPUT: Path = Path(__file__).parents[4] / "data" / "midi" / EXTRACT_DIR
 
 
 class ZipType(Enum):
