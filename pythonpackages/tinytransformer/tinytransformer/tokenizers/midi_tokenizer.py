@@ -1,7 +1,7 @@
 import shutil
 import tempfile
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from miditok import REMI, MusicTokenizer, TokenizerConfig
 
@@ -21,7 +21,7 @@ class MidiTokenizer:
         self,
         params: Dict[str, Any] = DEFAULT_PARAMS,
         extra_tokens: List[str] = SPECIAL_TOKENS + CHARACTERS,
-        min_file_size_kb: int = 20,
+        min_file_size_kb: Optional[int] = None,
     ) -> None:
         self.params = params
         self.params["special_tokens"] += extra_tokens
@@ -30,7 +30,7 @@ class MidiTokenizer:
     def tokenize(self, input: Path, output: Path) -> MusicTokenizer:
         config: TokenizerConfig = TokenizerConfig(**self.params)
         tokenizer: REMI = REMI(config)
-        filtered: Path = self._filter(input)
+        filtered: Path = self._filter(input) if self.min_file_size_kb else input
         tokenizer.tokenize_dataset(filtered, output)
         return tokenizer
 

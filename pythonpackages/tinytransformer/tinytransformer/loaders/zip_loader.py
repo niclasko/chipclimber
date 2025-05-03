@@ -7,10 +7,10 @@ from pathlib import Path
 from urllib import request
 from zipfile import ZipFile
 
+from tinytransformer.utils.config import Config
+
 DATASET_URL: str = "https://drive.usercontent.google.com/download?id=1w2uo1Cmio4gz6nGUhZOtzF54kPkoKyo7&export=download&authuser=0"
 FILE_NAME: str = "_zip_loader_file"
-EXTRACT_DIR: str = "nesmdb"
-OUTPUT: Path = Path(__file__).parents[4] / "data" / "midi" / EXTRACT_DIR
 
 
 class ZipType(Enum):
@@ -20,7 +20,7 @@ class ZipType(Enum):
 
 class ZipLoader:
     def __init__(
-        self, url: str = DATASET_URL, file: str = FILE_NAME, output: Path = OUTPUT
+        self, url: str = DATASET_URL, file: str = FILE_NAME, output: Path = Config.nesmdb()
     ) -> None:
         self.url: str = url
         self.file: str = file
