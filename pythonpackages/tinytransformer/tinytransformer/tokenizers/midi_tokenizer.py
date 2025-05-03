@@ -1,3 +1,5 @@
+import shutil
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -19,12 +21,23 @@ class MidiTokenizer:
         self,
         params: Dict[str, Any] = DEFAULT_PARAMS,
         extra_tokens: List[str] = SPECIAL_TOKENS + CHARACTERS,
+        min_file_size_kb: int = 20,
     ) -> None:
         self.params = params
         self.params["special_tokens"] += extra_tokens
+        self.min_file_size_kb = min_file_size_kb
 
     def tokenize(self, input: Path, output: Path) -> MusicTokenizer:
         config: TokenizerConfig = TokenizerConfig(**self.params)
         tokenizer: REMI = REMI(config)
-        tokenizer.tokenize_dataset(input, output)
+        filtered: Path = self._filter(input)
+        tokenizer.tokenize_dataset(filtered, output)
         return tokenizer
+
+    def _filter(self, input: Path) -> Path:
+        """Filter the input directory to only include files larger than min_file_size_kb."""
+        filtered: Path = Path(tempfile.mkdtemp())
+        for file in input.glob("*.mid"):
+            if file.stat().st_size > self.min_file_size_kb * 1024:
+                shutil.copy(file, filtered / file.name)
+        return filtered

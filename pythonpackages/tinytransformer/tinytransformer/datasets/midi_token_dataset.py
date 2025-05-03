@@ -8,11 +8,8 @@ from torch.utils.data import Dataset
 
 
 class MIDITokenDataset(Dataset):
-    def __init__(
-        self, tokenizer: MusicTokenizer, tokenized: Path, max_len: int = 200, max_files: int = 5
-    ) -> None:
+    def __init__(self, tokenizer: MusicTokenizer, tokenized: Path, max_len: int = 200) -> None:
         self.max_len = max_len
-        self.max_files = max_files
         self.samples: List[Tuple[List[int], List[int]]] = list(
             self._create_samples(tokenized, tokenizer)
         )
@@ -20,11 +17,7 @@ class MIDITokenDataset(Dataset):
     def _create_samples(
         self, tokenized: Path, tokenizer: MusicTokenizer
     ) -> Iterator[Tuple[List[int], List[int]]]:
-        files: int = 0
         for path in tokenized.glob("*.json"):
-            if files >= self.max_files:
-                break
-            files += 1
             data: List[TokSequence] = tokenizer.load_tokens(path)
             flattened: List[int] = list(self._flatten(data))
             flattened = list(self._add_name(path, tokenizer, flattened))
