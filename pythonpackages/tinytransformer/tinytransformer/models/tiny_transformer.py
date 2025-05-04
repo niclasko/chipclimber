@@ -105,6 +105,12 @@ class TinyTransformer(nn.Module):
         x = self.layers(x)
         return self.output(x)
 
+    def embedding(self, x: torch.Tensor) -> torch.Tensor:
+        x = self.embed(x)
+        x = self.pos(x)
+        x = self.layers(x)
+        return x
+
     def to_dict(self) -> Dict[str, Any]:
         return {
             "architecture": {

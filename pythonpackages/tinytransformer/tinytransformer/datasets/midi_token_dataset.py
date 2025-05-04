@@ -19,7 +19,7 @@ class MIDITokenDataset(Dataset):
     ) -> Iterator[Tuple[List[int], List[int]]]:
         for path in tokenized.glob("*.json"):
             data: List[TokSequence] = tokenizer.load_tokens(path)
-            flattened: List[int] = list(self._flatten(data))
+            flattened: List[int] = list(self.flatten(data))
             flattened = list(self._add_name(path, tokenizer, flattened))
             for i in range(0, len(flattened) - self.max_len):
                 x = flattened[i : i + self.max_len]
@@ -27,7 +27,8 @@ class MIDITokenDataset(Dataset):
                 if len(y) == self.max_len:
                     yield (x, y)
 
-    def _flatten(self, data: List[TokSequence]) -> Iterator[int]:
+    @classmethod
+    def flatten(cls, data: List[TokSequence]) -> Iterator[int]:
         for sequence in data:
             for index in sequence.ids:
                 yield index
