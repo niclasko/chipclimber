@@ -44,7 +44,7 @@ class EmbeddingGenerator:
                     raise ValueError(f"Path {path} is not a directory")
                 for file in dir.rglob("*.mid"):
                     sequences: Iterator[TokSequence] = list(self._tokenize(file))
-                    ids: List[int] = list(MIDITokenDataset.flatten(sequences))
+                    ids: List[int] = list(MIDITokenDataset.flatten(sequences, self.tokenizer))
                     if len(ids) == 0:
                         continue
                     truncated: List[int] = ids[: self.model.max_len]

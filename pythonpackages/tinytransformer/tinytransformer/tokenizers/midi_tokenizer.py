@@ -5,7 +5,10 @@ from typing import Any, Dict, List, Optional
 
 from miditok import REMI, MusicTokenizer, TokenizerConfig
 
-SPECIAL_TOKENS: List[str] = ["PAD", "BOS", "EOS", "MASK"]
+BEGINNING_OF_SEQUENCE: str = "BOS"
+END_OF_SEQUENCE: str = "EOS"
+
+SPECIAL_TOKENS: List[str] = ["PAD", BEGINNING_OF_SEQUENCE, END_OF_SEQUENCE, "MASK"]
 CHARACTERS: List[str] = list("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 
 DEFAULT_PARAMS: Dict[str, Any] = {

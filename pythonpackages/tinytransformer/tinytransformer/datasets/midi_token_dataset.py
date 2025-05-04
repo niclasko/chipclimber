@@ -3,7 +3,7 @@ from typing import Iterator, List, Tuple
 
 import torch
 from miditok import MusicTokenizer, TokSequence
-from tinytransformer.tokenizers.midi_tokenizer import CHARACTERS
+from tinytransformer.tokenizers.midi_tokenizer import BEGINNING_OF_SEQUENCE, CHARACTERS
 from torch.utils.data import Dataset
 
 
@@ -19,7 +19,7 @@ class MIDITokenDataset(Dataset):
     ) -> Iterator[Tuple[List[int], List[int]]]:
         for path in tokenized.glob("*.json"):
             data: List[TokSequence] = tokenizer.load_tokens(path)
-            flattened: List[int] = list(self.flatten(data))
+            flattened: List[int] = list(self.flatten(data, tokenizer))
             flattened = list(self._add_name(path, tokenizer, flattened))
             for i in range(0, len(flattened) - self.max_len):
                 x = flattened[i : i + self.max_len]
@@ -28,8 +28,9 @@ class MIDITokenDataset(Dataset):
                     yield (x, y)
 
     @classmethod
-    def flatten(cls, data: List[TokSequence]) -> Iterator[int]:
+    def flatten(cls, data: List[TokSequence], tokenizer: MusicTokenizer) -> Iterator[int]:
         for sequence in data:
+            yield tokenizer.vocab[f"{BEGINNING_OF_SEQUENCE}_None"]
             for index in sequence.ids:
                 yield index
 
