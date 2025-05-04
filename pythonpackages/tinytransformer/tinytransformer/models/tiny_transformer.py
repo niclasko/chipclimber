@@ -109,7 +109,8 @@ class TinyTransformer(nn.Module):
         x = self.embed(x)
         x = self.pos(x)
         x = self.layers(x)
-        return x
+        last: torch.Tensor = x[:, -1, :].unsqueeze(1)  # [B, 1, d_model]
+        return last
 
     def to_dict(self) -> Dict[str, Any]:
         return {
