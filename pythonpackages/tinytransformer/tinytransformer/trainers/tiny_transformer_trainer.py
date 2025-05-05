@@ -24,8 +24,10 @@ class TinyTransformerTrainer:
         optimizer: Optimizer = Adam,
         loss: _Loss = CrossEntropyLoss,
         vocab_size: int = 0,
+        d_model: int = 32,
         max_len: int = 100,
         num_heads: int = 2,
+        dim_ff: int = 64,
         num_layers: int = 1,
         epochs: int = 5,
         learning_rate: float = 1e-4,
@@ -34,8 +36,10 @@ class TinyTransformerTrainer:
         self.optimizer = optimizer
         self.loss = loss
         self.vocab_size = vocab_size
+        self.d_model = d_model
         self.max_len = max_len
         self.num_heads = num_heads
+        self.dim_ff = dim_ff
         self.num_layers = num_layers
         self.epochs = epochs
         self.learning_rate = learning_rate
@@ -59,8 +63,10 @@ class TinyTransformerTrainer:
     def _create_model(self) -> TinyTransformer:
         return TinyTransformer(
             vocab_size=self.vocab_size,
+            d_model=self.d_model,
             max_len=self.max_len,
             num_heads=self.num_heads,
+            dim_ff=self.dim_ff,
             num_layers=self.num_layers,
         )
 
