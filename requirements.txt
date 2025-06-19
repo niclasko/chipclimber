@@ -11,7 +11,9 @@ pandas
 plotly
 mido
 python-rtmidi
---index-url https://download.pytorch.org/whl/cu118
+torchviz
+
+--extra-index-url https://download.pytorch.org/whl/cu118
 torch
 torchvision
 torchaudio

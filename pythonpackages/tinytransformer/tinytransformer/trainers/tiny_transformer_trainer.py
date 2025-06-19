@@ -19,6 +19,8 @@ MODEL_FILE_NAME: str = "model.pth"
 
 
 class TinyTransformerTrainer:
+    """Trainer for the TinyTransformer model."""
+
     def __init__(
         self,
         optimizer: Optimizer = Adam,
@@ -46,6 +48,7 @@ class TinyTransformerTrainer:
         self.output = output
 
     def train(self, dataset: DataLoader) -> TinyTransformer:
+        """Trains the TinyTransformer model on the provided dataset."""
         self._create_output_dir()
         pretrained: Optional[TinyTransformer] = self.load(self.output) if self.output else None
         if pretrained is not None:
@@ -71,6 +74,7 @@ class TinyTransformerTrainer:
         )
 
     def _train(self, model: TinyTransformer, dataset: DataLoader) -> Iterator[float]:
+        """Trains the TinyTransformer model on the provided dataset."""
         device: _device = _device("cuda" if is_available() else "cpu")
         model.to(device)
         optimizer: Optimizer = self.optimizer(model.parameters(), lr=self.learning_rate)

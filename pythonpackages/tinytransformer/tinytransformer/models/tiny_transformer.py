@@ -106,6 +106,9 @@ class TinyTransformer(nn.Module):
         return self.output(x)
 
     def embedding(self, x: torch.Tensor) -> torch.Tensor:
+        """Extracts the last token's embedding from the transformer model.
+        The last token's embedding is used as a representation of the entire sequence
+        because it encodes the context of the entire input sequence."""
         x = self.embed(x)
         x = self.pos(x)
         x = self.layers(x)

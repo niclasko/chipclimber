@@ -19,6 +19,7 @@ class EmbeddingGenerator:
         self.device: torch.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
     def embed(self, path: str, manifold: Optional[TSNE] = None) -> pd.DataFrame:
+        """Embeds MIDI files from the given path using the midi sequence's last token's embedding and projects them into a 2D space using t-SNE."""
         paths, files, values = zip(*self._embed(path))
         if len(values) < 2:
             raise ValueError("Not enough files to compute t-SNE")
@@ -36,6 +37,7 @@ class EmbeddingGenerator:
         return projected
 
     def _embed(self, paths: Union[str, List[str]]) -> Iterator[Tuple[str, str, np.ndarray]]:
+        """Embeds MIDI files from the given path and yields the parent directory, file name, and embedding."""
         self.model.eval()
         with torch.no_grad():
             for path in paths if isinstance(paths, list) else [paths]:
