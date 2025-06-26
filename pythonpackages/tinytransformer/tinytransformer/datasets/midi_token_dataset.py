@@ -3,7 +3,8 @@ from typing import Iterator, List, Tuple
 
 import torch
 from miditok import MusicTokenizer, TokSequence
-from tinytransformer.tokenizers.midi_tokenizer import BEGINNING_OF_SEQUENCE, CHARACTERS
+from tinytransformer.tokenizers.midi_tokenizer import CHARACTERS
+from tinytransformer.utils.midi_token_helper import MidiTokenHelper
 from torch.utils.data import Dataset
 
 
@@ -21,7 +22,7 @@ class MIDITokenDataset(Dataset):
         for path in tokenized.glob("*.json"):
             data: List[TokSequence] = tokenizer.load_tokens(path)  # Load tokenized midi data
             flattened: List[int] = list(
-                self.flatten(data, tokenizer)
+                MidiTokenHelper.flatten(data, tokenizer)
             )  # Flatten the midi data into a list of token indices
             flattened = list(
                 self._add_name(path, tokenizer, flattened)
@@ -34,17 +35,6 @@ class MIDITokenDataset(Dataset):
                 y = flattened[i + 1 : i + 1 + self.max_len]
                 if len(y) == self.max_len:
                     yield (x, y)
-
-    @classmethod
-    def flatten(cls, data: List[TokSequence], tokenizer: MusicTokenizer) -> Iterator[int]:
-        """Flattens a list of TokSequence objects into a sequence of token indices.
-        Each sequence starts with a special token indicating the beginning of the sequence,
-        to support multi-channel / polyphonic music.
-        """
-        for sequence in data:
-            yield tokenizer.vocab[f"{BEGINNING_OF_SEQUENCE}_None"]
-            for index in sequence.ids:
-                yield index
 
     def _add_name(self, file: Path, tokenizer: MusicTokenizer, indices: List[int]) -> Iterator[int]:
         """Adds the name of the MIDI file as a sequence of token indices at the beginning."""

@@ -1,10 +1,12 @@
-from typing import Iterator, List
+from pathlib import Path
+from typing import Iterator, List, Union
 
 import torch
-from miditok import MusicTokenizer
+from miditok import MusicTokenizer, TokSequence
 from symusic import Score
 from tinytransformer.models.tiny_transformer import TinyTransformer
 from tinytransformer.tokenizers.midi_tokenizer import BEGINNING_OF_SEQUENCE, CHARACTERS
+from tinytransformer.utils.midi_token_helper import MidiTokenHelper
 
 
 class MidiGenerator:
@@ -13,6 +15,13 @@ class MidiGenerator:
         self.inverted: List[str] = list(tokenizer.vocab.keys())
         self.model = model
         self.device: torch.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        # Create a mask of 1s for character tokens and 0s for non-character tokens
+        self.characters: torch.Tensor = torch.zeros(
+            len(self.inverted), dtype=torch.float32, device=self.device
+        )
+        for i, token in enumerate(self.inverted):
+            if token.split("_")[0] in CHARACTERS:
+                self.characters[i] = 1.0
 
     def generate(self, prompt: str, max_length: int = 100, temperature: float = 1.0) -> Score:
         """Generates a sequence of MIDI tokens based on the input prompt."""
@@ -72,3 +81,35 @@ class MidiGenerator:
             text: str = self.inverted[token].split("_")[0]
             if text not in CHARACTERS:
                 yield token
+
+    def predict_name(self, midi: Union[str, Path], max_length: int = 10) -> str:
+        """Predicts the name of a MIDI file based on its content."""
+        sequence: List[TokSequence] = self.tokenizer.encode(Path(midi))
+        flattened: List[int] = list(MidiTokenHelper.flatten(sequence, self.tokenizer))
+        ids: torch.Tensor = torch.tensor(flattened, dtype=torch.long, device=self.device).unsqueeze(
+            0
+        )
+        for _ in range(max_length):
+            with torch.no_grad():
+                outputs: torch.Tensor = self.model(
+                    ids[:, -self.model.max_len :]
+                )  # Forward pass through the model
+                logits = outputs[:, -1, :]  # Get the logits for the last token
+                probabilities: torch.Tensor = torch.softmax(
+                    logits, dim=-1
+                )  # Convert logits to probabilities
+                # Predict most probable character by masking the probabilities
+                # with the characters tensor
+                predicted: torch.types.Number = torch.argmax(
+                    probabilities * self.characters.unsqueeze(0), dim=-1
+                ).item()  # Get the most probable character
+            ids = torch.cat([ids, torch.tensor([[predicted]], device=self.device)], dim=1)
+        generated: List[int] = ids.squeeze().tolist()
+        name: str = "".join(
+            [
+                self.inverted[token].split("_")[0]
+                for token in generated
+                if self.inverted[token].split("_")[0] in CHARACTERS
+            ]
+        )
+        return name[:max_length]
