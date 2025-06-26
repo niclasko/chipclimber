@@ -1,6 +1,8 @@
 from pathlib import Path
 from typing import List
 
+from platformdirs import user_data_dir
+
 CURATED_NESMDB_FILES: List[str] = [
     "027_Batman_TheVideoGame_05_06Stage3.mid",
     "034_BlasterMaster_00_01Area1.mid",
@@ -27,17 +29,17 @@ CURATED_NESMDB_FILES: List[str] = [
 
 class Config:
     @classmethod
-    def nesmdb(cls) -> Path:
-        return cls.data() / "midi" / "nesmdb"
+    def name(cls) -> str:
+        return "TinyTransformer"
+
+    @classmethod
+    def appdata(cls) -> Path:
+        return Path(user_data_dir()) / cls.name()
 
     @classmethod
     def data(cls) -> Path:
         return cls.appdata() / "data"
 
     @classmethod
-    def appdata(cls) -> Path:
-        return Path.home() / "AppData" / "Local" / cls.name()
-
-    @classmethod
-    def name(cls) -> str:
-        return "TinyTransformer"
+    def nesmdb(cls) -> Path:
+        return cls.data() / "midi" / "nesmdb"
