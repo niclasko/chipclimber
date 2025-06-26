@@ -1,4 +1,5 @@
 import logging
+from hashlib import md5
 from pathlib import Path
 from typing import Any, Dict, Iterator, Optional
 
@@ -45,7 +46,23 @@ class TinyTransformerTrainer:
         self.num_layers = num_layers
         self.epochs = epochs
         self.learning_rate = learning_rate
-        self.output = output
+        self.output = Path(output) / str(self.__hash__()) if output else None
+
+    def __hash__(self) -> int:
+        """Returns a hash of the trainer configuration."""
+        config: Dict[str, Any] = {
+            "optimizer": self.optimizer.__name__,
+            "loss": self.loss.__name__,
+            "vocab_size": self.vocab_size,
+            "d_model": self.d_model,
+            "max_len": self.max_len,
+            "num_heads": self.num_heads,
+            "dim_ff": self.dim_ff,
+            "num_layers": self.num_layers,
+            "epochs": self.epochs,
+            "learning_rate": self.learning_rate,
+        }
+        return int(md5(str(config).encode()).hexdigest(), 16)
 
     def train(self, dataset: DataLoader) -> TinyTransformer:
         """Trains the TinyTransformer model on the provided dataset."""
@@ -61,7 +78,7 @@ class TinyTransformerTrainer:
 
     def _create_output_dir(self) -> None:
         if self.output is not None:
-            Path(self.output).mkdir(parents=True, exist_ok=True)
+            self.output.mkdir(parents=True, exist_ok=True)
 
     def _create_model(self) -> TinyTransformer:
         return TinyTransformer(
@@ -101,7 +118,7 @@ class TinyTransformerTrainer:
     def _save(self, model: TinyTransformer, epoch: Optional[int] = None) -> None:
         if self.output:
             name: str = f"model_epoch_{epoch}.pth" if epoch is not None else MODEL_FILE_NAME
-            file: Path = Path(self.output) / name
+            file: Path = self.output / name
             model.save_path = str(file)
             save(model.to_dict(), file)
 
