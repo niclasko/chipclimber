@@ -55,12 +55,13 @@ const model = engine.parseModel(file.buffer.slice(file.byteOffset, file.byteOffs
 """
 
 
-def test_browser_engine_matches_pytorch(exported):
+@pytest.mark.parametrize("sequences", [1, 2])
+def test_browser_engine_matches_pytorch(exported, sequences):
     folder, model = exported
     tokens = torch.randint(5, len(tk.VOCAB), (1, 50))
     script = f"""{LOAD}
-    const transformer = new engine.Transformer(model);
-    const all = {tokens[0].tolist()}.map((t) => [...transformer.step(t)]);
+    const transformer = new engine.Transformer(model, {sequences});
+    const all = {tokens[0].tolist()}.map((t) => [...transformer.step(...Array({sequences}).fill(t)).at(-1)]);
     console.log(JSON.stringify(all));
     """
     theirs = np.array(run_node(folder, script))
@@ -122,10 +123,10 @@ def test_words_push_traits_and_leave_the_rest_open(tmp_path):
     console.log(JSON.stringify(["spooky", "happy", "calm", "not calm", "table"].map(traits)));
     """
     spooky, happy, calm, not_calm, table = run_node(tmp_path, script)
-    assert spooky == {"register": "low", "color": "strange"}
-    assert happy == {"touch": "short", "color": "plain", "motion": "jumpy"}
-    assert calm == {"drums": "none", "touch": "long", "motion": "smooth"}
-    assert not_calm == {"drums": "heavy", "touch": "short", "motion": "jumpy"}
+    assert spooky == {"register": "low", "touch": "long"}
+    assert happy == {"touch": "short"}
+    assert calm == {"drums": "none", "touch": "long"}
+    assert not_calm == {"drums": "heavy", "touch": "short"}
     assert table == {}
 
 

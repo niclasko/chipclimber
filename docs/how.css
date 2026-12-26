@@ -44,7 +44,9 @@ h2 { margin: 0 0 18px; font: 400 18px/1.6 var(--pixel); }
 h2 span { display: block; font-size: 11px; color: var(--gold); }
 
 #story { margin-top: 24px; padding: 0 0 8px; background: none; }
-#room { display: block; width: 100%; margin-bottom: 26px; image-rendering: pixelated; border: 6px solid #fcfcfc; }
+.room { position: relative; margin-bottom: 26px; border: 6px solid #fcfcfc; }
+.room a { position: absolute; left: 90%; top: 78%; width: 10%; height: 16%; }
+#room { display: block; width: 100%; image-rendering: pixelated; }
 #story h2 { color: var(--gold); font-size: clamp(18px, 4vw, 26px); }
 #story h2 span { color: var(--ice); margin-bottom: 6px; }
 

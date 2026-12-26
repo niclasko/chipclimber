@@ -19,6 +19,11 @@ _POSITION = np.array([int(v) if k == "pos" else -1 for k, v in zip(_KIND, _VALUE
 _VOICE = np.array([tk.VOICES.index(k) if k in tk.VOICES else -1 for k in _KIND])
 
 
+# Labels whose effect guidance exaggerates.
+MAX_BATCH = 40
+GUIDED = ("key", "energy", *tk.TRAITS)
+
+
 class Grammar:
     """Tracks one song and says which tokens may come next, so output is always playable."""
 
@@ -66,17 +71,35 @@ def generate(
     temperature: float = 0.95,
     top_p: float = 0.95,
     seed: int | None = None,
+    guidance: float = 2.5,
 ) -> list[list[int]]:
-    """Generate one song per entry in `controls`, as a batch."""
+    """Generate one song per entry in `controls`, as a batch.
+
+    With guidance above 1 the model also predicts without the labels in GUIDED, and the
+    difference those labels make is exaggerated by that factor.
+    """
     device = model.embed.weight.device
     if seed is not None:
         torch.manual_seed(seed)
+    if len(controls) > MAX_BATCH:  # large batches have crashed experimental GPU builds
+        parts = [controls[i : i + MAX_BATCH] for i in range(0, len(controls), MAX_BATCH)]
+        return [
+            s for p in parts for s in generate(model, p, bars, temperature, top_p, None, guidance)
+        ]
     songs = [tk.encode_controls(c) for c in controls]
     grammars = [Grammar(bars) for _ in songs]
     cache = model.new_cache()
     tokens = torch.tensor(songs, device=device)
+    if guidance != 1:
+        plain = [{k: v for k, v in c.items() if k not in GUIDED} for c in controls]
+        plain = torch.tensor([tk.encode_controls(c) for c in plain], device=device)
+        tokens = torch.cat([tokens, plain])
     while not all(g.done for g in grammars) and len(songs[0]) < model.config.context:
-        logits = model(tokens, cache)[:, -1].float() / max(temperature, 1e-4)
+        logits = model(tokens, cache)[:, -1].float()
+        if guidance != 1:
+            asked, plain = logits.log_softmax(-1).chunk(2)
+            logits = plain + guidance * (asked - plain)
+        logits = logits / max(temperature, 1e-4)
         mask = np.stack([_IS["PAD"] if g.done else g.allowed() for g in grammars])
         logits[~torch.from_numpy(mask).to(device)] = -torch.inf
         ordered, order = logits.softmax(-1).sort(descending=True)
@@ -86,7 +109,7 @@ def generate(
             song.append(token)
             if not grammar.done:
                 grammar.push(token)
-        tokens = chosen
+        tokens = chosen if guidance == 1 else torch.cat([chosen, chosen])
     return [[t for t in song if t != tk.ID["PAD"]] for song in songs]
 
 

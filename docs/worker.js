@@ -26,7 +26,7 @@ async function load() {
     at += chunk.length;
   }
   model = parseModel(bytes.buffer);
-  transformer = new Transformer(model);
+  transformer = new Transformer(model, 2);
   postMessage({ type: "ready", games: model.games, steps: model.steps });
 }
 

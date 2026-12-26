@@ -20,7 +20,10 @@
   </header>
 
   <section id="story">
-    <canvas id="room" width="160" height="100" role="img" aria-label="Pixel art: two brothers, one with brown hair and one with blond, sit on the floor of a cozy country house with dark beams, late at night, next to a Christmas tree, playing a television game about climbing an icy mountain"></canvas>
+    <div class="room">
+      <canvas id="room" width="160" height="100" role="img" aria-label="Pixel art: two brothers, one with brown hair and one with blond, sit on the floor of a cozy country house with dark beams, late at night, next to a Christmas tree, playing a television game about climbing an icy mountain"></canvas>
+      <a href="rambo.html" title="Be kind, rewind" aria-label="A rental tape on the floor"></a>
+    </div>
     <h2><span>Player 1: Martin. Player 2: Niclas.</span> Christmas 1986</h2>
     <p>We were at our grandparents' country house, by an old water mill near Degeberga in the south of Sweden. My brother Martin was eight and I was six. We stayed up late, helping two small climbers up an icy mountain.</p>
     <p>The game was Ice Climber, one of our first. The Nintendo had only been in Swedish shops since September, but Dad had already found one.</p>
@@ -29,7 +32,7 @@
       <li><b>1985</b> Ice Climber comes out in Japan, and the console reaches the US as the NES</li>
       <li><b>1 Sept 1986</b> The Swedish distributor Bergsala <a href="https://feber.se/spel/tut-i-luren---idag-ar-det-40-ar-sedan-nes-slapptes-i-sverige/495634/">launches it in Sweden</a></li>
       <li><b>Christmas 1986</b> Two brothers do not want to go to bed</li>
-      <li><b>1987, or so</b> A new game, a video store and <a href="rambo.html">a very clean window</a></li>
+      <li><b>1987, or so</b> A new game, the Videomix store in Malmö, and <a href="rambo.html">a very clean window</a></li>
     </ol>
     <p>This project is a small thank-you for those nights. The climbers on the front page are the two of us: Martin in orange, me in green. Ice Climber's start jingle and bonus stage music are among the songs the model learned from, so a little of that Christmas is in here too.</p>
     <p>Niclas</p>
@@ -69,12 +72,12 @@
 
     <section>
       <h2><span>Stage 3</span> Songs become text</h2>
-      <p>Now we can write music as a string of words, called <strong>tokens</strong>. There are 362 in total. One bar might begin like this, coloured by voice:</p>
+      <p>Now we can write music as a string of words, called <strong>tokens</strong>. There are 406 in total. One bar might begin like this, coloured by voice:</p>
       <p class="tokens" data-tokens="BAR pos_0 timbre_2_2_1 p1_69 dur_4 p2_64 dur_4 tr_45 dur_8 timbre_3_0_1 no_13 dur_1 pos_4 p1_72 dur_4"></p>
       <p>Read it as: new bar, at position 0, pulse 1 plays pitch 69 (the A that orchestras tune to) for 4 grid steps, together with a second pulse, a bass note and a drum hit. At position 4, pulse 1 moves up to a C. A <code>timbre</code> token sets the sound: volume, wave shape and fade.</p>
       <p>Each song starts with tokens that describe it. These become our steering wheel later:</p>
-      <p class="tokens" data-tokens="BOS scene_boss mode_minor tempo_1 energy_busy length_long"></p>
-      <p>The scene comes from keywords in the track's title. The rest is measured from the notes.</p>
+      <p class="tokens" data-tokens="BOS scene_boss key_9_minor tempo_1 energy_busy length_long register_low drums_heavy touch_short"></p>
+      <p>The scene comes from keywords in the track's title. Everything else is measured from the notes, like <code>key_9_minor</code>, which is A minor.</p>
     </section>
 
     <section>
@@ -110,14 +113,14 @@
       <math display="block">
         <mi>loss</mi><mo>=</mo><mo>-</mo><mi>ln</mi><mspace width="0.2em"></mspace><mi>p</mi><mo>(</mo><mtext>the right token</mtext><mo>)</mo><mtext>, averaged over all tokens</mtext>
       </math>
-      <p>If it gave the right token 50%, the loss is 0.69. If it gave it 1%, the loss is 4.6. Pure guessing among 362 tokens gives 5.9.</p>
-      <p>Calculus tells us, for each of the 7.6 million parameters, which direction lowers the loss. We nudge them all a little that way, show the model new music, and repeat 2,752 times. That is <strong>gradient descent</strong>: walking downhill in the fog, one small step at a time.</p>
+      <p>If it gave the right token 50%, the loss is 0.69. If it gave it 1%, the loss is 4.6. Pure guessing among 406 tokens gives 6.0.</p>
+      <p>Calculus tells us, for each of the 7.6 million parameters, which direction lowers the loss. We nudge them all a little that way, show the model new music, and repeat 2,800 times. That is <strong>gradient descent</strong>: walking downhill in the fog, one small step at a time.</p>
       <figure>
         <div id="chart"></div>
         <figcaption>Loss during our 45 minutes of training. Lower is better.</figcaption>
       </figure>
-      <p>The blue line matters most. It is measured on games the model never trained on, so memorizing cannot help it. It ends at 1.06, and since <math><msup><mi>e</mi><mn>1.06</mn></msup><mo>≈</mo><mn>2.9</mn></math>, the model is about as unsure as if it were choosing between three tokens instead of 362.</p>
-      <p>Near the end the orange line dips below the blue one. The model is starting to know its training songs better than music in general, so this is a good place to stop. To delay that moment we shift each song up or down by up to 6 semitones. A tune in another key is still the same tune, so this gives us extra practice material for free.</p>
+      <p>The blue line matters most. It is measured on games the model never trained on, so memorizing cannot help it. It ends at 1.00, and since <math><msup><mi>e</mi><mn>1.00</mn></msup><mo>≈</mo><mn>2.7</mn></math>, the model is about as unsure as if it were choosing between three tokens instead of 406.</p>
+      <p>Later on the orange line dips below the blue one, and the blue one flattens out. The model is starting to know its training songs better than music in general, so this is a good place to stop. To delay that moment we shift each song up or down by up to 6 semitones. A tune in another key is still the same tune, so this gives us extra practice material for free.</p>
       <details>
         <summary>Exact settings</summary>
         <table>
@@ -126,10 +129,9 @@
           <tr><th>Batch</th><td>16 × 1,536 tokens, gradients clipped at 1.0</td></tr>
           <tr><th>Dropout, precision</th><td>0.1, bfloat16</td></tr>
           <tr><th>Starting point</th><td>40% from the start of the song, otherwise from a random bar</td></tr>
-          <tr><th>Label noise</th><td>tempo ±1 step, scene hidden 15% of the time</td></tr>
+          <tr><th>Label noise</th><td>tempo ±1 step, other labels hidden 12% of the time</td></tr>
         </table>
       </details>
-      <!-- results -->
     </section>
 
     <section>
@@ -139,18 +141,34 @@
       <p>All of this happens in your browser. To keep the download small, each parameter is rounded to one of 255 levels, so it fits in 8 bits. An 8-bit model for 8-bit music, 7.7 MB in total.</p>
       <details>
         <summary>Exact settings</summary>
-        <p>Scores are divided by a temperature of 0.95 before softmax, which slightly favours likely tokens. Each matrix row w is stored as round(w / a) with a = max|w| / 127. A 444-byte WebAssembly kernel does the matrix math, and a small software sound chip plays the notes.</p>
+        <p>Scores are divided by a temperature of 0.95 before softmax, which slightly favours likely tokens. Each matrix row w is stored as round(w / a) with a = max|w| / 127. A 983-byte WebAssembly kernel does the matrix math, and a small software sound chip plays the notes.</p>
       </details>
     </section>
 
     <section>
       <h2><span>Stage 7</span> From your words to music</h2>
-      <p>The model only understands its own 362 tokens, so your words must become description tokens first. "Spooky castle" turns into <code>scene_dungeon</code> and <code>mode_minor</code>. A hand-written list covers common words and game titles.</p>
-      <p>What about words not on the list? Language researchers have published <strong>word vectors</strong>: numbers for each word, arranged so that words with similar meanings lie close together. We learned which regions go with which scenes, using the track titles. Now "jellyfish" can count as water even if no track ever mentioned one.</p>
-      <p>Does it work? We hid every title containing a keyword, then asked where that word belongs. It chose the right scene out of 13 for 59 of 96 keywords. Chance would get about 7.</p>
+      <p>The model only understands its own 406 tokens, so your words must become description tokens first. "Spooky castle" turns into <code>scene_dungeon</code>, a minor key and <code>register_low</code>. A hand-written list covers common words and game titles.</p>
+      <p>What about words not on the list? Language researchers have published <strong>word vectors</strong>: numbers for each word, arranged so that words with similar meanings lie close together. We learned which regions go with which scenes, using the track titles. Now "lighthouse" can count as water even if no track ever mentioned one.</p>
+      <p><strong>Getting the model to listen</strong> was the hard part. In our first try the labels were just scene and major or minor, and the model ignored both. Swapping them hardly changed its guesses. The reason is instructive: after a few notes the music itself gives the key away, and boss songs simply do not sound that different from stage songs. A label that adds nothing gets ignored.</p>
+      <p>Two changes fixed it. We labelled songs by what can be measured in the notes, such as the exact key. And we added <strong>guidance</strong>: at every step the model predicts twice, with and without the labels, and we exaggerate the difference.</p>
+      <math display="block">
+        <mi>score</mi><mo>=</mo><mi>without</mi><mo>+</mo><mn>2.5</mn><mo>·</mo><mo>(</mo><mi>with</mi><mo>-</mo><mi>without</mi><mo>)</mo>
+      </math>
+      <p>We then asked for 120 songs with random labels and measured what came out:</p>
+      <table>
+        <tr><th>Label</th><td>Song matches (luck)</td></tr>
+        <tr><th>Low, middle or high notes</th><td>78% (33%)</td></tr>
+        <tr><th>Short or long notes</th><td>62% (33%)</td></tr>
+        <tr><th>Amount of drums</th><td>59% (33%)</td></tr>
+        <tr><th>Exact key</th><td>43% (4%)</td></tr>
+        <tr><th>Major or minor</th><td>62% (50%)</td></tr>
+        <tr><th>Calm to frantic</th><td>from 3.9 to 23 notes per second</td></tr>
+      </table>
+      <p>So speed, density and register follow your words well, and mood only loosely. Even real songs keep the same measured key from first half to second only 51% of the time. The scene mostly sets the picture you see. Two more labels, for strange harmony and jumpy melodies, had no effect, so the page does not use them.</p>
+      <p><strong>Does it copy?</strong> We looked for melodies of 8 notes or more that also occur in the training songs, in any key. That was 0.1% of the melody in our songs, against 3% in real songs from games the model never saw.</p>
       <details>
         <summary>Exact settings</summary>
-        <p>Vectors from <a href="https://huggingface.co/minishlab/potion-base-8M">potion-base-8M</a> (256 numbers per word), then logistic regression from titles to scene, key and density with an L2 penalty of 0.001. A word picks a scene only when its probability is at least 0.17. The result is a table of about 21,000 words, so no language model is needed in the browser. Nothing you type leaves your device.</p>
+        <p>Vectors from <a href="https://huggingface.co/minishlab/potion-base-8M">potion-base-8M</a> (256 numbers per word), then logistic regression from titles to scene, key and density with an L2 penalty of 0.001. A word picks a scene only when its probability is at least 0.17. To test this, we hid every title containing a keyword and asked where that word belongs: right for 59 of 96 keywords, where chance gives about 7. The result is a table of about 21,000 words, so no language model is needed in the browser. Guidance applies to key, density, register, drums and note length. During training each of those labels is hidden 12% of the time, so the model also learns to work without them. Nothing you type leaves your device.</p>
       </details>
     </section>
 

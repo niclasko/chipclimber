@@ -79,7 +79,7 @@ function start({ seed = newSeed(), overrides = {} } = {}) {
 
 const DESCRIBE = {
   register: (v) => `${v} notes`, drums: (v) => (v === "none" ? "no drums" : "heavy drums"),
-  touch: (v) => (v === "short" ? "crisp rhythm" : "long tones"), color: (v) => `${v} harmony`, motion: (v) => `${v} melody`,
+  touch: (v) => (v === "short" ? "crisp rhythm" : "long tones"),
 };
 
 function play(text, controls, seed, understood, traits) {
@@ -225,7 +225,7 @@ const chosen = () => ({
 $("form").onsubmit = (event) => {
   event.preventDefault();
   $("prompt").blur();
-  if (/^\s*rambo\s*$/i.test($("prompt").value)) return location.assign("rambo.html"); // a true story
+  if (/\brambo\b/i.test($("prompt").value)) return location.assign("rambo.html"); // a true story
   start();
 };
 $("again").onclick = () => start({ overrides: chosen() });

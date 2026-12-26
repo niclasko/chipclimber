@@ -39,10 +39,24 @@ No GPU? Open [notebooks/train_in_cloud.ipynb](notebooks/train_in_cloud.ipynb) in
 ## How it works
 
 1. **Tokens.** Each song is snapped to a beat grid and written bar by bar, with all four NES voices (two pulses, triangle, noise) interleaved so the model hears them together. Pulse width, volume and envelope are kept.
-2. **Controls.** Every song starts with its scene, key, tempo, density and length. Scenes come from track titles, the rest is measured from the music.
+2. **Controls.** Every song starts with labels: scene, key, tempo, density, length, register, drums, note length and more. Scenes come from track titles, the rest is measured from the music. Guidance makes the model follow them.
 3. **Model.** A causal transformer with 7.6M parameters, rotary positions and SwiGLU. Training songs are randomly transposed and cropped.
 4. **Browser.** The weights are stored as 8-bit integers and run by a small hand-written WebAssembly kernel. There are no libraries and no server.
 5. **Prompts.** The web page turns your words into controls. A hand-written list covers common moods, places, speeds and game titles, and a table learned from track titles covers 21,000 other words. It reads words, not sentences.
+
+## Results
+
+On games the model never saw, the loss is 0.99 per token (test split). In 120 songs with random labels:
+
+| Label | Song matches | Luck |
+|---|---|---|
+| Register (low, middle, high) | 78% | 33% |
+| Note length | 62% | 33% |
+| Drums | 59% | 33% |
+| Exact key | 43% | 4% |
+| Major or minor | 62% | 50% |
+
+Density ranges from 3.9 notes per second (calm) to 23 (frantic). The scene label, harmony color and melody motion have little or no effect. Melodies of 8 notes or more that also occur in the training songs make up 0.1% of the generated melody, against 3% in real songs from unseen games.
 
 ## Layout
 

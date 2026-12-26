@@ -123,6 +123,14 @@ function draw(time) {
   tree(time);
   gift(10, 76, 12, 9, "#b02040", "#fcf0a0");
   gift(38, 78, 10, 7, "#2a5fae", "#fcfcfc");
+  // A rental tape. Look closely.
+  box("#1a1020", 148, 84, 10, 6);
+  box("#fcfcfc", 150, 85, 6, 2);
+  box("#f85898", 150, 87, 6, 1);
+  if (time % 5 < 0.5) {
+    box("#fcfcfc", 156, 81, 1, 5);
+    box("#fcfcfc", 154, 83, 5, 1);
+  }
   television(time);
   // Light from the screen falls on the rug, dithered like the console would do it.
   const reach = 26 + Math.round(Math.sin(time * 9));

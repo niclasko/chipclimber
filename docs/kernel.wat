@@ -1,4 +1,4 @@
-;; The two hot loops of the transformer. Row lengths must be a multiple of 16.
+;; The hot loops of the transformer. Row lengths must be a multiple of 16.
 ;; Rebuild: npx --package=wabt wat2wasm kernel.wat -o kernel.wasm, then base64 it into engine.js.
 (module
   (memory (export "memory") 1)
@@ -29,6 +29,57 @@
           (f32.add (f32x4.extract_lane 0 (local.get $a)) (f32x4.extract_lane 1 (local.get $a)))
           (f32.add (f32x4.extract_lane 2 (local.get $a)) (f32x4.extract_lane 3 (local.get $a)))))
       (local.set $out (i32.add (local.get $out) (i32.const 4)))
+      (br_if $row (local.tee $rows (i32.sub (local.get $rows) (i32.const 1))))))
+
+  ;; Like multiply, for two vectors at once. Reading the matrix is the slow part, so the second is
+  ;; almost free.
+  (func (export "multiply2")
+    (param $out1 i32) (param $out2 i32) (param $matrix i32) (param $vector1 i32) (param $vector2 i32)
+    (param $rows i32) (param $columns i32)
+    (local $v1 i32) (local $v2 i32) (local $end i32)
+    (local $m0 v128) (local $m1 v128) (local $m2 v128) (local $m3 v128)
+    (local $a1 v128) (local $b1 v128) (local $c1 v128) (local $d1 v128) (local $a2 v128) (local $b2 v128) (local $c2 v128) (local $d2 v128)
+    (local.set $end (i32.add (local.get $vector1) (i32.shl (local.get $columns) (i32.const 2))))
+    (loop $row
+      (local.set $v1 (local.get $vector1))
+      (local.set $v2 (local.get $vector2))
+      (local.set $a1 (v128.const f32x4 0 0 0 0))
+      (local.set $b1 (v128.const f32x4 0 0 0 0))
+      (local.set $c1 (v128.const f32x4 0 0 0 0))
+      (local.set $d1 (v128.const f32x4 0 0 0 0))
+      (local.set $a2 (v128.const f32x4 0 0 0 0))
+      (local.set $b2 (v128.const f32x4 0 0 0 0))
+      (local.set $c2 (v128.const f32x4 0 0 0 0))
+      (local.set $d2 (v128.const f32x4 0 0 0 0))
+      (loop $column
+        (local.set $m0 (v128.load (local.get $matrix)))
+        (local.set $m1 (v128.load offset=16 (local.get $matrix)))
+        (local.set $m2 (v128.load offset=32 (local.get $matrix)))
+        (local.set $m3 (v128.load offset=48 (local.get $matrix)))
+        (local.set $a1 (f32x4.add (local.get $a1) (f32x4.mul (local.get $m0) (v128.load (local.get $v1)))))
+        (local.set $b1 (f32x4.add (local.get $b1) (f32x4.mul (local.get $m1) (v128.load offset=16 (local.get $v1)))))
+        (local.set $c1 (f32x4.add (local.get $c1) (f32x4.mul (local.get $m2) (v128.load offset=32 (local.get $v1)))))
+        (local.set $d1 (f32x4.add (local.get $d1) (f32x4.mul (local.get $m3) (v128.load offset=48 (local.get $v1)))))
+        (local.set $a2 (f32x4.add (local.get $a2) (f32x4.mul (local.get $m0) (v128.load (local.get $v2)))))
+        (local.set $b2 (f32x4.add (local.get $b2) (f32x4.mul (local.get $m1) (v128.load offset=16 (local.get $v2)))))
+        (local.set $c2 (f32x4.add (local.get $c2) (f32x4.mul (local.get $m2) (v128.load offset=32 (local.get $v2)))))
+        (local.set $d2 (f32x4.add (local.get $d2) (f32x4.mul (local.get $m3) (v128.load offset=48 (local.get $v2)))))
+        (local.set $matrix (i32.add (local.get $matrix) (i32.const 64)))
+        (local.set $v1 (i32.add (local.get $v1) (i32.const 64)))
+        (local.set $v2 (i32.add (local.get $v2) (i32.const 64)))
+        (br_if $column (i32.lt_u (local.get $v1) (local.get $end))))
+      (local.set $a1 (f32x4.add (f32x4.add (local.get $a1) (local.get $b1)) (f32x4.add (local.get $c1) (local.get $d1))))
+      (f32.store (local.get $out1)
+        (f32.add
+          (f32.add (f32x4.extract_lane 0 (local.get $a1)) (f32x4.extract_lane 1 (local.get $a1)))
+          (f32.add (f32x4.extract_lane 2 (local.get $a1)) (f32x4.extract_lane 3 (local.get $a1)))))
+      (local.set $out1 (i32.add (local.get $out1) (i32.const 4)))
+      (local.set $a2 (f32x4.add (f32x4.add (local.get $a2) (local.get $b2)) (f32x4.add (local.get $c2) (local.get $d2))))
+      (f32.store (local.get $out2)
+        (f32.add
+          (f32.add (f32x4.extract_lane 0 (local.get $a2)) (f32x4.extract_lane 1 (local.get $a2)))
+          (f32.add (f32x4.extract_lane 2 (local.get $a2)) (f32x4.extract_lane 3 (local.get $a2)))))
+      (local.set $out2 (i32.add (local.get $out2) (i32.const 4)))
       (br_if $row (local.tee $rows (i32.sub (local.get $rows) (i32.const 1))))))
 
   ;; out += sum over r of weights[r] * matrix[r]

@@ -14,6 +14,15 @@ const box = (color, x, y, w, h) => {
   g.fillRect(Math.round(x), Math.round(y), w, h);
 };
 
+// A wall seen at an angle: top and bottom edges run from the left values to the right ones.
+function slope(color, left, right, topLeft, topRight, bottomLeft, bottomRight) {
+  for (let x = left; x < right; x++) {
+    const share = (x - left) / (right - left);
+    const top = Math.round(topLeft + (topRight - topLeft) * share);
+    box(color, x, top, 1, Math.round(bottomLeft + (bottomRight - bottomLeft) * share) - top);
+  }
+}
+
 let audio;
 function tone(from, to, seconds, type = "square", volume = 0.06, delay = 0) {
   if (!audio) return;
@@ -73,7 +82,7 @@ function kid(x, y, who, { step = 0, arm = 0, band = false, tall = 0, bandage = f
   }
 }
 
-const LETTERS = { V: "101101101101010", I: "111010010010111", D: "110101101101110", E: "111100110100111", O: "111101101101111" };
+const LETTERS = { V: "101101101101010", I: "111010010010111", D: "110101101101110", E: "111100110100111", O: "111101101101111", M: "101111111101101", X: "101101010101101" };
 function sign(text, x, y, color) {
   [...text].forEach((letter, i) => [...LETTERS[letter]].forEach((bit, b) => {
     if (bit === "1") box(color, x + i * 8 + (b % 3) * 2, y + Math.floor(b / 3) * 2, 2, 2);
@@ -89,35 +98,50 @@ function street(time, broken) {
   }
   box("#c08840", 0, 28, 240, 2);
   box("#1a1020", 0, 30, 240, 14);
-  sign("VIDEO", 101, 32, Math.sin(time * 4) > -0.8 ? "#f85898" : "#7a2c50");
-  // The shop: door on the left, one enormous window straight ahead.
+  sign("VIDEOMIX", 89, 32, Math.sin(time * 4) > -0.8 ? "#f85898" : "#7a2c50");
+  // The shop: display windows, then a square nook to the right with the entrance.
   box("#d8c8b0", 0, 44, 240, 38);
-  box("#0f7a45", 40, 44, 160, 5);
-  for (let x = 40; x < 200; x += 8) box("#0b5a34", x, 48, 4, 3);
-  box("#4a2c1a", 48, 51, 22, 31);
-  box("#7fb0d8", 51, 54, 16, 20);
-  box("#f8b800", 65, 68, 2, 3);
-  box("#3a2a4a", 78, 51, 116, 29);
+  for (const x of [38, 80]) {
+    box("#4a2c1a", x, 51, 38, 26);
+    box("#3a2a4a", x + 2, 53, 34, 22);
+    box("#e45c10", x + 5, 56, 9, 14);
+    box("#fcf0a0", x + 7, 59, 5, 4);
+    box("#3cbcfc", x + 21, 56, 9, 14);
+    box("#fcfcfc", x + 23, 63, 5, 4);
+  }
+  // Inside the nook: door in the left wall, glass straight ahead.
+  slope("#b8a488", 124, 144, 48, 52, 84, 78);
+  slope("#4a2c1a", 127, 141, 51, 54, 83, 79);
+  slope("#7fb0d8", 129, 139, 54, 56, 74, 72);
+  box("#f8b800", 138, 67, 2, 3);
+  slope("#a8947a", 188, 208, 52, 48, 78, 84);
+  box("#8a7a68", 144, 78, 44, 2);
+  for (let y = 78; y < 84; y++) box(y % 3 ? "#9a8c7a" : "#867868", 144 - (y - 77) * 3, y, 44 + (y - 77) * 6, 1);
+  box("#3a2a4a", 144, 50, 44, 28);
   const tapes = ["#f8b800", "#58d854", "#3cbcfc", "#f85898", "#fcfcfc", "#e45c10"];
   for (let row = 0; row < 2; row++) {
-    box("#6b4226", 82, 61 + row * 10, 108, 1);
-    for (let i = 0; i < 26; i++) box(tapes[(i * 7 + row * 3) % 6], 83 + i * 4, 54 + row * 10 + (i % 3 ? 0 : 1), 3, 7 - (i % 3 ? 0 : 1));
+    box("#6b4226", 146, 61 + row * 10, 40, 1);
+    for (let i = 0; i < 10; i++) box(tapes[(i * 7 + row * 3) % 6], 147 + i * 4, 54 + row * 10 + (i % 3 ? 0 : 1), 3, 7 - (i % 3 ? 0 : 1));
   }
   if (broken) {
     g.fillStyle = "#dff4ff";
-    for (const [x, y, w, h] of [[78, 51, 5, 9], [83, 51, 4, 4], [188, 51, 6, 12], [184, 51, 4, 5], [78, 74, 7, 6], [186, 72, 8, 8], [118, 51, 6, 3], [150, 51, 8, 4]]) g.fillRect(x, y, w, h);
+    for (const [x, y, w, h] of [[144, 50, 4, 9], [148, 50, 4, 4], [183, 50, 5, 11], [179, 50, 4, 4], [144, 72, 5, 6], [182, 71, 6, 7], [162, 50, 5, 3]]) g.fillRect(x, y, w, h);
   } else if (Math.sin(time * 1.7) > 0.93) {
     // The only hint that there is glass at all.
-    box("#fcfcfc", 178, 55, 1, 5);
-    box("#fcfcfc", 176, 57, 5, 1);
+    box("#fcfcfc", 180, 54, 1, 5);
+    box("#fcfcfc", 178, 56, 5, 1);
   }
-  box("#a89880", 0, 80, 240, 4);
+  box("#0f7a45", 34, 44, 178, 5);
+  for (let x = 34; x < 212; x += 8) box("#0b5a34", x, 48, 4, 3);
+  box("#a89880", 0, 80, 124, 4);
+  box("#a89880", 208, 80, 32, 4);
+  box("#a89880", 124, 84, 84, 2);
   box("#b8b0a8", 0, 84, 240, 16);
   for (let x = 0; x < 240; x += 16) box("#a09890", x, 84, 1, 16);
   box("#e0dcd0", 0, 100, 240, 2);
   box("#3a3a48", 0, 102, 240, 48);
   for (let x = 6; x < 240; x += 40) box("#e0dcd0", x, 122, 20, 2);
-  for (const x of [22, 214]) {
+  for (const x of [18, 226]) {
     box("#5a3418", x - 2, 62, 5, 36);
     box("#3f8a3a", x - 14, 42, 29, 22);
     box("#57a84a", x - 10, 38, 21, 20);
@@ -238,7 +262,7 @@ button.onclick = () => {
 };
 
 function intro() {
-  go("intro", "Malmö, 1987 or thereabouts. A new game is out, and the video store across the street has it for rent. Dad has parked the car. Martin cannot wait.", "Start");
+  go("intro", "Malmö, 1987 or thereabouts. A new game is out, and Videomix, across the street, has it for rent. Dad has parked the car. Martin cannot wait.", "Start");
 }
 
 function update(delta) {
@@ -248,7 +272,7 @@ function update(delta) {
     state.run += state.speed * delta;
     if (state.run > 0.55 && !state.hinted) {
       state.hinted = true;
-      caption.textContent = "The door is on the left. But look, the whole front is open! Straight ahead!";
+      caption.textContent = "The door is inside the entrance, on the left. But why turn, when it is wide open straight ahead?";
     }
     if (state.run >= 1) {
       state.hinted = false;
@@ -258,10 +282,10 @@ function update(delta) {
   } else if (state.name === "leap" && age > 0.55) {
     crash();
     shards = Array.from({ length: 70 }, (_, i) => ({
-      x: 136 + (Math.random() - 0.5) * 60, y: 66 + (Math.random() - 0.5) * 24,
+      x: 166 + (Math.random() - 0.5) * 38, y: 66 + (Math.random() - 0.5) * 24,
       vx: (Math.random() - 0.5) * 150, vy: -Math.random() * 90, size: 1 + (i % 3), life: 1.6,
     }));
-    go("smash", "The front was not open.", null);
+    go("smash", "It was not open.", null);
   } else if (state.name === "smash" && age > 2.4) {
     go("crashed", "It was a very clean window. Martin landed on the shop floor and, by some miracle, hurt only one finger. Niclas had been about to do exactly the same.", "To the hospital");
   } else if (state.name === "evening") {
@@ -269,7 +293,7 @@ function update(delta) {
     if (state.hand > 0.35) state.climb += delta / 11;
     if (state.climb >= 1) {
       state.hand = 1;
-      go("end", "Summit! That is dedication. From then on, the video store had a name for him: Rambo.", "Play again");
+      go("end", "Summit! That is dedication. From then on, they had a name for him at Videomix: Rambo.", "Play again");
       jingle([523, 523, 659, 784, 659, 784, 1047]);
     }
   }
@@ -292,30 +316,30 @@ function draw() {
   street(clock, broken);
   const step = Math.floor(state.run * 40);
   const wait = state.name === "intro" && !calm ? Math.abs(Math.sin(clock * 6)) * 3 : 0;
-  let x = 74 + state.run * 62, y = 144 - state.run * 46;
+  let x = 74 + state.run * 91, y = 144 - state.run * 46;
   if (state.name === "leap") y -= Math.sin((Math.min(age, 0.55) / 0.55) * 1.7) * 18;
   // Niclas follows two steps behind, and stops just in time.
   const behind = Math.max(0, state.run - 0.16);
   if (!broken) {
-    kid(66 + behind * 58, 146 - behind * 40, NICLAS, { step });
+    kid(66 + behind * 84, 146 - behind * 40, NICLAS, { step });
     kid(x, y - wait, MARTIN, { step, tall: 3 });
   } else {
     // Sitting on the shop floor among the tapes, one finger in the air.
     if (age > 0.5 || state.name === "crashed") {
       g.save();
       g.beginPath();
-      g.rect(78, 40, 116, 41);
+      g.rect(144, 40, 44, 38);
       g.clip();
-      kid(136, 87, MARTIN, { arm: state.name === "crashed" ? 4 : 0, tall: 3 });
+      kid(166, 84, MARTIN, { arm: state.name === "crashed" ? 4 : 0, tall: 3 });
       g.restore();
     }
-    kid(114, 112, NICLAS);
+    kid(140, 112, NICLAS);
     if (state.name === "crashed") {
-      box("#fcfcfc", 118, 76, 5, 1);
-      box("#dff4ff", 98, 86, 3, 2);
-      box("#dff4ff", 146, 88, 4, 2);
-      box("#dff4ff", 160, 85, 2, 2);
-      box("#dff4ff", 128, 91, 3, 1);
+      box("#fcfcfc", 150, 80, 5, 1);
+      box("#dff4ff", 158, 87, 3, 2);
+      box("#dff4ff", 172, 82, 4, 2);
+      box("#dff4ff", 184, 86, 2, 2);
+      box("#dff4ff", 176, 91, 3, 1);
     }
   }
   for (const s of shards) box(s.size > 2 ? "#fcfcfc" : "#bfe8ff", s.x, s.y, s.size, s.size);

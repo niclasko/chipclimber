@@ -129,7 +129,7 @@ def main() -> None:
             rows = held_out_rows(args.data, split, model.config.context, device)
             print(f"{split} loss {validate(model, rows):.4f}", flush=True)
         model.eval()
-        controls = random_controls(72)
+        controls = random_controls(120)
         songs = generate(model, controls, bars=16, seed=0)
         for name, value in adherence(controls, songs).items():
             print(f"{name:32s} {value:.2f}", flush=True)

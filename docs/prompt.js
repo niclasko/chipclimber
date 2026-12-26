@@ -43,21 +43,18 @@ const TRAITS = {
   register: ["low", "high"],
   drums: ["none", "heavy"],
   touch: ["short", "long"],
-  color: ["plain", "strange"],
-  motion: ["smooth", "jumpy"],
 };
 
 LEXICON.push(
-  ["haunted ghost* spooky scary creepy horror vampire* witch* halloween zombie* eerie graveyard skeleton* evil sinister ominous", { color: 1, register: -1 }],
+  ["haunted ghost* spooky scary creepy horror vampire* witch* halloween zombie* eerie graveyard skeleton* evil sinister ominous", { register: -1, touch: 1 }],
   ["castle* dungeon* cave* cavern* tomb* crypt* underground demon* deep low dark", { register: -1 }],
-  ["mysterious mystery alien* strange weird magic* odd dreamlike", { color: 1 }],
-  ["happy cheerful joyful funny playful bouncy silly cute upbeat party birthday", { color: -1, touch: -1, motion: 1 }],
-  ["sad melancholy melancholic lonely gloomy tears crying funeral farewell goodbye", { touch: 1, motion: -1, drums: -1 }],
-  ["calm relax* peaceful quiet soft gentle lullaby sleepy serene soothing tranquil ambient zen dreamy", { touch: 1, motion: -1, drums: -1 }],
+  ["happy cheerful joyful funny playful bouncy silly cute upbeat party birthday", { touch: -1 }],
+  ["sad melancholy melancholic lonely gloomy tears crying funeral farewell goodbye", { touch: 1, drums: -1 }],
+  ["calm relax* peaceful quiet soft gentle lullaby sleepy serene soothing tranquil ambient zen dreamy", { touch: 1, drums: -1 }],
   ["boss battle* fight* war attack* chase* race* racing action intense frantic hectic metal rock punk", { drums: 1, touch: -1 }],
-  ["heroic epic brave glorious triumph* victory fanfare royal majestic", { motion: 1, drums: 1 }],
+  ["heroic epic brave glorious triumph* victory fanfare royal majestic", { drums: 1 }],
   ["space* star stars galaxy galaxies planet* cosmic cosmos nebula", { register: 1, touch: 1 }],
-  ["water* underwater sea ocean* river* lake* swim* rain* aquatic", { touch: 1, motion: -1 }],
+  ["water* underwater sea ocean* river* lake* swim* rain* aquatic", { touch: 1 }],
   ["ice icy snow* frozen frost* winter glacier* christmas xmas bell* high tiny", { register: 1, touch: -1 }],
   ["drum* percussion beat* dance dancing disco techno march*", { drums: 1 }],
 );
@@ -104,7 +101,7 @@ export function interpret(text, { games = {}, learned = {}, random = Math.random
   let mood = 0, energy = 0, speed = 0;
   let hint = 0; // learned mood: a nudge to the odds, never a decision
   const guesses = {};
-  const pushes = { register: 0, drums: 0, touch: 0, color: 0, motion: 0 };
+  const pushes = { register: 0, drums: 0, touch: 0 };
 
   const game = findGame(text, games);
   const profile = game ? games[game] : null;

@@ -6,7 +6,7 @@ export const UNITS_PER_BAR = 32;
 
 // Compiled from kernel.wat.
 const KERNEL =
-  "AGFzbQEAAAABCQFgBX9/f39/AAMDAgAABQMBAAEHHQMGbWVtb3J5AgAIbXVsdGlwbHkAAAVibGVuZAABCv0CApgCAgJ/BHsgAiAEQQJ0aiEGA0AgAiEF/QwAAAAAAAAAAAAAAAAAAAAAIQf9DAAAAAAAAAAAAAAAAAAAAAAhCP0MAAAAAAAAAAAAAAAAAAAAACEJ/QwAAAAAAAAAAAAAAAAAAAAAIQoDQCAHIAH9AAQAIAX9AAQA/eYB/eQBIQcgCCAB/QAEECAF/QAEEP3mAf3kASEIIAkgAf0ABCAgBf0ABCD95gH95AEhCSAKIAH9AAQwIAX9AAQw/eYB/eQBIQogAUHAAGohASAFQcAAaiEFIAUgBkkNAAsgByAI/eQBIAkgCv3kAf3kASEHIAAgB/0fACAH/R8BkiAH/R8CIAf9HwOSkjgCACAAQQRqIQAgA0EBayIDDQALC2ECAn8BeyAAIARBAnRqIQYDQCAAIQUgAv0JAgAhBwNAIAUgBf0ABAAgByAB/QAEAP3mAf3kAf0LBAAgAUEQaiEBIAVBEGohBSAFIAZJDQALIAJBBGohAiADQQFrIgMNAAsL";
+  "AGFzbQEAAAABEwJgBX9/f39/AGAHf39/f39/fwADBAMAAQAFAwEAAQcpBAZtZW1vcnkCAAhtdWx0aXBseQAACW11bHRpcGx5MgABBWJsZW5kAAIKgQcDmAICAn8EeyACIARBAnRqIQYDQCACIQX9DAAAAAAAAAAAAAAAAAAAAAAhB/0MAAAAAAAAAAAAAAAAAAAAACEI/QwAAAAAAAAAAAAAAAAAAAAAIQn9DAAAAAAAAAAAAAAAAAAAAAAhCgNAIAcgAf0ABAAgBf0ABAD95gH95AEhByAIIAH9AAQQIAX9AAQQ/eYB/eQBIQggCSAB/QAEICAF/QAEIP3mAf3kASEJIAogAf0ABDAgBf0ABDD95gH95AEhCiABQcAAaiEBIAVBwABqIQUgBSAGSQ0ACyAHIAj95AEgCSAK/eQB/eQBIQcgACAH/R8AIAf9HwGSIAf9HwIgB/0fA5KSOAIAIABBBGohACADQQFrIgMNAAsLggQCA38MeyADIAZBAnRqIQkDQCADIQcgBCEI/QwAAAAAAAAAAAAAAAAAAAAAIQ79DAAAAAAAAAAAAAAAAAAAAAAhD/0MAAAAAAAAAAAAAAAAAAAAACEQ/QwAAAAAAAAAAAAAAAAAAAAAIRH9DAAAAAAAAAAAAAAAAAAAAAAhEv0MAAAAAAAAAAAAAAAAAAAAACET/QwAAAAAAAAAAAAAAAAAAAAAIRT9DAAAAAAAAAAAAAAAAAAAAAAhFQNAIAL9AAQAIQogAv0ABBAhCyAC/QAEICEMIAL9AAQwIQ0gDiAKIAf9AAQA/eYB/eQBIQ4gDyALIAf9AAQQ/eYB/eQBIQ8gECAMIAf9AAQg/eYB/eQBIRAgESANIAf9AAQw/eYB/eQBIREgEiAKIAj9AAQA/eYB/eQBIRIgEyALIAj9AAQQ/eYB/eQBIRMgFCAMIAj9AAQg/eYB/eQBIRQgFSANIAj9AAQw/eYB/eQBIRUgAkHAAGohAiAHQcAAaiEHIAhBwABqIQggByAJSQ0ACyAOIA/95AEgECAR/eQB/eQBIQ4gACAO/R8AIA79HwGSIA79HwIgDv0fA5KSOAIAIABBBGohACASIBP95AEgFCAV/eQB/eQBIRIgASAS/R8AIBL9HwGSIBL9HwIgEv0fA5KSOAIAIAFBBGohASAFQQFrIgUNAAsLYQICfwF7IAAgBEECdGohBgNAIAAhBSAC/QkCACEHA0AgBSAF/QAEACAHIAH9AAQA/eYB/eQB/QsEACABQRBqIQEgBUEQaiEFIAUgBkkNAAsgAkEEaiECIANBAWsiAw0ACws=";
 
 export function parseModel(buffer) {
   const headerSize = new DataView(buffer).getUint32(0, true);
@@ -17,7 +17,8 @@ export function parseModel(buffer) {
   const { dim, hidden, layers, context, vocab } = header.config;
   const count = header.tensors.reduce((sum, { shape }) => sum + shape.reduce((a, b) => a * b), 0);
   const scratch = 8 * dim + 3 * hidden + context + vocab + 256;
-  const needed = 4 * (count + 2 * layers * context * dim + scratch + 16 * header.tensors.length);
+  // Room for two sequences, which guided composing needs.
+  const needed = 4 * (count + 2 * (2 * layers * context * dim + scratch) + 16 * header.tensors.length);
   kernel.memory.grow(Math.ceil(needed / 65536));
   let free = 0;
   const allocate = (size) => {
@@ -55,24 +56,29 @@ function normalize(out, x, gain) {
 }
 
 export class Transformer {
-  constructor(model) {
+  // Runs one or two sequences side by side. They share the weights but nothing else.
+  constructor(model, sequences = 1) {
     const { dim, heads, hidden, layers, context, vocab } = model.config;
+    const { allocate } = model;
     this.config = model.config;
     this.weights = model.weights;
-    this.headDim = dim / heads;
-    const { allocate } = model;
     this.kernel = model.kernel;
-    this.keys = Array.from({ length: layers }, () => allocate(context * dim));
-    this.values = Array.from({ length: layers }, () => allocate(context * dim));
-    this.x = allocate(dim);
-    this.normed = allocate(dim);
-    this.qkv = allocate(3 * dim);
-    this.mixed = allocate(dim);
-    this.projected = allocate(dim);
-    this.gates = allocate(2 * hidden);
-    this.active = allocate(hidden);
-    this.scores = allocate(context);
-    this.logits = allocate(vocab);
+    this.headDim = dim / heads;
+    this.cos = new Float32Array(this.headDim / 2);
+    this.sin = new Float32Array(this.headDim / 2);
+    this.lanes = Array.from({ length: sequences }, () => ({
+      keys: Array.from({ length: layers }, () => allocate(context * dim)),
+      values: Array.from({ length: layers }, () => allocate(context * dim)),
+      x: allocate(dim),
+      normed: allocate(dim),
+      qkv: allocate(3 * dim),
+      mixed: allocate(dim),
+      projected: allocate(dim),
+      gates: allocate(2 * hidden),
+      active: allocate(hidden),
+      scores: allocate(context),
+      logits: allocate(vocab),
+    }));
     this.length = 0;
   }
 
@@ -80,66 +86,86 @@ export class Transformer {
     this.length = 0;
   }
 
-  multiply(out, matrix, vector, rows, columns) {
-    this.kernel.multiply(out.byteOffset, matrix.byteOffset, vector.byteOffset, rows, columns);
+  // lane[out] = weights[name] x lane[input], for every lane
+  multiply(out, name, input, rows, columns) {
+    const [one, two] = this.lanes;
+    const matrix = this.weights[name].byteOffset;
+    if (two) {
+      this.kernel.multiply2(
+        one[out].byteOffset, two[out].byteOffset, matrix, one[input].byteOffset, two[input].byteOffset, rows, columns,
+      );
+    } else {
+      this.kernel.multiply(one[out].byteOffset, matrix, one[input].byteOffset, rows, columns);
+    }
   }
 
-  rotate(vector, start, position) {
+  rotate(vector, start) {
     const half = this.headDim / 2;
     for (let i = 0; i < half; i++) {
-      const angle = position * Math.pow(10000, (-2 * i) / this.headDim);
-      const cos = Math.cos(angle), sin = Math.sin(angle);
       const a = vector[start + i], b = vector[start + half + i];
-      vector[start + i] = a * cos - b * sin;
-      vector[start + half + i] = a * sin + b * cos;
+      vector[start + i] = a * this.cos[i] - b * this.sin[i];
+      vector[start + half + i] = a * this.sin[i] + b * this.cos[i];
     }
   }
 
-  // Feed one token and get the logits for the next one.
-  step(token) {
-    const { dim, heads, hidden, layers, vocab } = this.config;
-    const { x, normed, qkv, mixed, projected, gates, active, scores, headDim, weights } = this;
+  attend({ keys, values, qkv, mixed, scores }, layer, position) {
+    const { dim, heads, context } = this.config;
+    const { headDim, kernel } = this;
+    mixed.fill(0);
+    for (let h = 0; h < heads; h++) {
+      const at = h * headDim;
+      this.rotate(qkv, at);
+      this.rotate(qkv, dim + at);
+      // Keys and values are stored per head so each attention pass reads memory in order.
+      const base = h * context * headDim;
+      const row = base + position * headDim;
+      keys[layer].set(qkv.subarray(dim + at, dim + at + headDim), row);
+      values[layer].set(qkv.subarray(2 * dim + at, 2 * dim + at + headDim), row);
+      const count = position + 1;
+      kernel.multiply(scores.byteOffset, keys[layer].byteOffset + base * 4, qkv.byteOffset + at * 4, count, headDim);
+      let highest = -Infinity;
+      for (let t = 0; t < count; t++) if (scores[t] > highest) highest = scores[t];
+      const scale = 1 / Math.sqrt(headDim);
+      let total = 0;
+      for (let t = 0; t < count; t++) total += scores[t] = Math.exp((scores[t] - highest) * scale);
+      for (let t = 0; t < count; t++) scores[t] /= total;
+      kernel.blend(mixed.byteOffset + at * 4, values[layer].byteOffset + base * 4, scores.byteOffset, count, headDim);
+    }
+  }
+
+  // Feed one token per sequence and get the logits for the next one, also per sequence.
+  step(...tokens) {
+    const { dim, hidden, layers, vocab } = this.config;
+    const { weights, lanes, headDim } = this;
     const position = this.length++;
-    x.set(weights["embed.weight"].subarray(token * dim, (token + 1) * dim));
+    for (let i = 0; i < headDim / 2; i++) {
+      const angle = position * Math.pow(10000, (-2 * i) / headDim);
+      this.cos[i] = Math.cos(angle);
+      this.sin[i] = Math.sin(angle);
+    }
+    lanes.forEach((lane, i) => lane.x.set(weights["embed.weight"].subarray(tokens[i] * dim, (tokens[i] + 1) * dim)));
+    const add = ({ x, projected }) => {
+      for (let i = 0; i < dim; i++) x[i] += projected[i];
+    };
     for (let layer = 0; layer < layers; layer++) {
       const name = `blocks.${layer}.`;
-      const keys = this.keys[layer], values = this.values[layer];
-      normalize(normed, x, weights[name + "norm1.weight"]);
-      this.multiply(qkv, weights[name + "qkv.weight"], normed, 3 * dim, dim);
-      mixed.fill(0);
-      for (let h = 0; h < heads; h++) {
-        const at = h * headDim;
-        this.rotate(qkv, at, position);
-        this.rotate(qkv, dim + at, position);
-        // Keys and values are stored per head so each attention pass reads memory in order.
-        const base = h * this.config.context * headDim;
-        const row = base + position * headDim;
-        keys.set(qkv.subarray(dim + at, dim + at + headDim), row);
-        values.set(qkv.subarray(2 * dim + at, 2 * dim + at + headDim), row);
-        const count = position + 1;
-        this.kernel.multiply(scores.byteOffset, keys.byteOffset + base * 4, qkv.byteOffset + at * 4, count, headDim);
-        let highest = -Infinity;
-        for (let t = 0; t < count; t++) if (scores[t] > highest) highest = scores[t];
-        const scale = 1 / Math.sqrt(headDim);
-        let total = 0;
-        for (let t = 0; t < count; t++) total += scores[t] = Math.exp((scores[t] - highest) * scale);
-        for (let t = 0; t < count; t++) scores[t] /= total;
-        this.kernel.blend(mixed.byteOffset + at * 4, values.byteOffset + base * 4, scores.byteOffset, count, headDim);
-      }
-      this.multiply(projected, weights[name + "out.weight"], mixed, dim, dim);
-      for (let i = 0; i < dim; i++) x[i] += projected[i];
+      for (const lane of lanes) normalize(lane.normed, lane.x, weights[name + "norm1.weight"]);
+      this.multiply("qkv", name + "qkv.weight", "normed", 3 * dim, dim);
+      for (const lane of lanes) this.attend(lane, layer, position);
+      this.multiply("projected", name + "out.weight", "mixed", dim, dim);
+      lanes.forEach(add);
 
-      normalize(normed, x, weights[name + "norm2.weight"]);
-      this.multiply(gates, weights[name + "up.weight"], normed, 2 * hidden, dim);
-      for (let i = 0; i < hidden; i++) {
-        active[i] = (gates[i] / (1 + Math.exp(-gates[i]))) * gates[hidden + i];
+      for (const lane of lanes) normalize(lane.normed, lane.x, weights[name + "norm2.weight"]);
+      this.multiply("gates", name + "up.weight", "normed", 2 * hidden, dim);
+      for (const { gates, active } of lanes) {
+        for (let i = 0; i < hidden; i++) active[i] = (gates[i] / (1 + Math.exp(-gates[i]))) * gates[hidden + i];
       }
-      this.multiply(projected, weights[name + "down.weight"], active, dim, hidden);
-      for (let i = 0; i < dim; i++) x[i] += projected[i];
+      this.multiply("projected", name + "down.weight", "active", dim, hidden);
+      lanes.forEach(add);
     }
-    normalize(normed, x, weights["norm.weight"]);
-    this.multiply(this.logits, weights["embed.weight"], normed, vocab, dim);
-    return this.logits;
+    for (const lane of lanes) normalize(lane.normed, lane.x, weights["norm.weight"]);
+    this.multiply("logits", "embed.weight", "normed", vocab, dim);
+    return lanes.map((lane) => lane.logits);
   }
 }
 
@@ -218,10 +244,24 @@ function sample(logits, grammar, temperature, topP, random) {
 }
 
 // Yields one bar at a time as a list of notes, so playback can start before the song is finished.
-export function* compose(model, transformer, { controls, bars, seed, temperature = 0.95, topP = 0.95 }) {
+// With guidance above 1, a second sequence predicts without these labels, and the difference
+// they make is exaggerated by that factor. Mirrors generate() in chipclimber/generate.py.
+const GUIDED = ["key", "energy", "register", "drums", "touch", "color", "motion"];
+
+export function* compose(model, transformer, { controls, bars, seed, temperature = 0.95, topP = 0.95, guidance = 2.5 }) {
   const id = (text) => model.vocab.indexOf(text);
-  const prefix = [id("BOS")];
-  for (const name of model.controls) prefix.push(id(`${name}_${controls[name] ?? "any"}`));
+  const prefix = [id("BOS")], plainPrefix = [id("BOS")];
+  for (const name of model.controls) {
+    prefix.push(id(`${name}_${controls[name] ?? "any"}`));
+    plainPrefix.push(id(`${name}_${GUIDED.includes(name) ? "any" : controls[name] ?? "any"}`));
+  }
+  const guided = new Float32Array(model.config.vocab);
+  const predict = (token, plainToken = token) => {
+    const [asked, base] = transformer.step(token, plainToken);
+    if (!base) return asked;
+    for (let i = 0; i < guided.length; i++) guided[i] = base[i] + guidance * (asked[i] - base[i]);
+    return guided;
+  };
   const grammar = new Grammar(model.vocab, bars);
   const random = randomFrom(seed);
   const sounds = {};
@@ -229,7 +269,7 @@ export function* compose(model, transformer, { controls, bars, seed, temperature
 
   transformer.reset();
   let logits;
-  for (const token of prefix) logits = transformer.step(token);
+  prefix.forEach((token, i) => (logits = predict(token, plainPrefix[i])));
   while (transformer.length < model.config.context) {
     const next = sample(logits, grammar, temperature, topP, random);
     grammar.push(next);
@@ -249,7 +289,7 @@ export function* compose(model, transformer, { controls, bars, seed, temperature
       const [volume, duty, envelope] = sounds[VOICES[pending.voice]] ?? fallback;
       notes.push({ ...pending, start: grammar.position, length: Number(value), volume, duty, envelope });
     }
-    logits = transformer.step(next);
+    logits = predict(next);
   }
   // Out of context: the unfinished bar is dropped so the song still loops on a bar line.
 }

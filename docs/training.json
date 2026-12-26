@@ -1,100 +1,114 @@
 [
  {
   "step": 200,
-  "minutes": 2.97,
-  "train": 3.4355,
-  "valid": 2.2654,
-  "tokens_per_second": 27550
+  "minutes": 3.51,
+  "train": 3.4312,
+  "valid": 2.176,
+  "tokens_per_second": 23350,
+  "gpu_gb": 9.8
  },
  {
   "step": 400,
-  "minutes": 5.96,
-  "train": 1.9445,
-  "valid": 1.7176,
-  "tokens_per_second": 27458
+  "minutes": 6.78,
+  "train": 1.9392,
+  "valid": 1.6517,
+  "tokens_per_second": 25062,
+  "gpu_gb": 9.8
  },
  {
   "step": 600,
-  "minutes": 8.99,
-  "train": 1.6659,
-  "valid": 1.5567,
-  "tokens_per_second": 26987
+  "minutes": 10.05,
+  "train": 1.6358,
+  "valid": 1.4746,
+  "tokens_per_second": 25118,
+  "gpu_gb": 9.8
  },
  {
   "step": 800,
-  "minutes": 12.29,
-  "train": 1.5111,
-  "valid": 1.4243,
-  "tokens_per_second": 24880
+  "minutes": 13.26,
+  "train": 1.436,
+  "valid": 1.2876,
+  "tokens_per_second": 25518,
+  "gpu_gb": 9.8
  },
  {
   "step": 1000,
-  "minutes": 15.53,
-  "train": 1.397,
-  "valid": 1.3452,
-  "tokens_per_second": 25260
+  "minutes": 16.49,
+  "train": 1.3056,
+  "valid": 1.196,
+  "tokens_per_second": 25376,
+  "gpu_gb": 9.8
  },
  {
   "step": 1200,
-  "minutes": 18.79,
-  "train": 1.2887,
-  "valid": 1.2725,
-  "tokens_per_second": 25192
+  "minutes": 19.69,
+  "train": 1.209,
+  "valid": 1.1246,
+  "tokens_per_second": 25618,
+  "gpu_gb": 9.8
  },
  {
   "step": 1400,
-  "minutes": 22.09,
-  "train": 1.2142,
-  "valid": 1.2111,
-  "tokens_per_second": 24790
+  "minutes": 22.79,
+  "train": 1.1245,
+  "valid": 1.0742,
+  "tokens_per_second": 26469,
+  "gpu_gb": 9.8
  },
  {
   "step": 1600,
-  "minutes": 25.35,
-  "train": 1.1209,
-  "valid": 1.15,
-  "tokens_per_second": 25185
+  "minutes": 25.89,
+  "train": 1.0652,
+  "valid": 1.0353,
+  "tokens_per_second": 26521,
+  "gpu_gb": 9.8
  },
  {
   "step": 1800,
-  "minutes": 28.57,
-  "train": 1.0391,
-  "valid": 1.1224,
-  "tokens_per_second": 25446
+  "minutes": 28.97,
+  "train": 1.0029,
+  "valid": 1.0196,
+  "tokens_per_second": 26617,
+  "gpu_gb": 9.8
  },
  {
   "step": 2000,
-  "minutes": 31.82,
-  "train": 1.0077,
-  "valid": 1.0891,
-  "tokens_per_second": 25217
+  "minutes": 32.12,
+  "train": 0.9658,
+  "valid": 1.0102,
+  "tokens_per_second": 26038,
+  "gpu_gb": 9.8
  },
  {
   "step": 2200,
-  "minutes": 35.12,
-  "train": 0.9666,
-  "valid": 1.0726,
-  "tokens_per_second": 24831
+  "minutes": 35.37,
+  "train": 0.9185,
+  "valid": 1.0007,
+  "tokens_per_second": 25221,
+  "gpu_gb": 9.8
  },
  {
   "step": 2400,
-  "minutes": 38.87,
-  "train": 0.9325,
-  "valid": 1.0595,
-  "tokens_per_second": 21830
+  "minutes": 38.57,
+  "train": 0.8968,
+  "valid": 0.9995,
+  "tokens_per_second": 25591,
+  "gpu_gb": 9.8
  },
  {
   "step": 2600,
-  "minutes": 42.53,
-  "train": 0.9083,
-  "valid": 1.0585,
-  "tokens_per_second": 22382
+  "minutes": 41.81,
+  "train": 0.881,
+  "valid": 0.9961,
+  "tokens_per_second": 25350,
+  "gpu_gb": 9.8
  },
  {
-  "step": 2752,
-  "minutes": 45.06,
-  "train": 0.9078,
-  "valid": 1.0576,
-  "tokens_per_second": 24612
+  "step": 2800,
+  "minutes": 45.07,
+  "train": 0.8683,
+  "valid": 0.9963,
+  "tokens_per_second": 25129,
+  "gpu_gb": 9.8
  }
 ]
