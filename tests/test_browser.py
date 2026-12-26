@@ -1,6 +1,7 @@
 """Checks that the JavaScript in docs/ agrees with the Python it mirrors. Needs Node.js 22+."""
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -52,6 +53,17 @@ def exported(tmp_path_factory):
             scale = parameter.data.abs().amax(1, keepdim=True) / 127
             parameter.data = (parameter.data / scale).round() * scale
     return folder, model
+
+
+def test_every_local_file_carries_the_same_version():
+    """Browsers cache for ten minutes. Raise ?v= everywhere in docs/ whenever a file there changes."""
+    names = r'"(?:\./)?[a-z]+\.(?:js|css|bin|json)(\?v=\d+)?"'
+    found = {
+        (path.name, version)
+        for path in [*DOCS.glob("*.html"), *DOCS.glob("*.js")]
+        for version in re.findall(names, path.read_text(encoding="utf-8"))
+    }
+    assert len({version for _, version in found}) == 1 and "" not in {v for _, v in found}
 
 
 LOAD = """

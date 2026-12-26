@@ -1,20 +1,20 @@
-import { Controls, VALID } from "./controls.js";
-import { bpmToTempo, interpret } from "./prompt.js";
-import { FAVOURITES, inventSeveral } from "./ideas.js";
-import { randomFrom } from "./engine.js";
-import { Scene } from "./scene.js";
-import { Sheet } from "./sheet.js";
-import { toWav } from "./synth.js";
+import { Controls, VALID } from "./controls.js?v=3";
+import { bpmToTempo, interpret } from "./prompt.js?v=3";
+import { FAVOURITES, inventSeveral } from "./ideas.js?v=3";
+import { randomFrom } from "./engine.js?v=3";
+import { Scene } from "./scene.js?v=3";
+import { Sheet } from "./sheet.js?v=3";
+import { toWav } from "./synth.js?v=3";
 
 const $ = (id) => document.getElementById(id);
 const BARS = 16;
 const CHRISTMAS = "Christmas 1986";
 
 const scene = new Scene($("scene"));
-const worker = new Worker("worker.js", { type: "module" });
+const worker = new Worker("worker.js?v=3", { type: "module" });
 
 let games = {}, learned = {}, isReady = false;
-const wordsLoaded = fetch("words.json").then((r) => (r.ok ? r.json() : {})).then((table) => (learned = table), () => {}); // optional
+const wordsLoaded = fetch("words.json?v=3").then((r) => (r.ok ? r.json() : {})).then((table) => (learned = table), () => {}); // optional
 let audio = null, output = null;
 let song = null; // the song being composed or played
 let requests = 0;

@@ -188,16 +188,37 @@ function evening(time) {
   g.beginPath();
   g.rect(75, 21, 78, 58);
   g.clip();
-  const height = state.climb * 150;
-  for (let floor = 0; floor < 14; floor++) {
-    const y = 68 - floor * 14 + height;
-    for (let x = 78; x < 150; x += 8) if (Math.abs(x - 90 - ((floor * 29) % 48)) > 6) box("#7fd4ff", x, y, 7, 3);
+  // An athletics game: crowd, running track, hurdles and a finish line.
+  const run = state.race * 620;
+  const moving = state.hand > 0.35 && state.race < 1;
+  box("#3cbcfc", 75, 21, 78, 14);
+  box("#24357f", 75, 33, 78, 12);
+  for (let i = 0; i < 60; i++) {
+    const x = 75 + ((((i * 23 - run * 0.5) % 80) + 80) % 80);
+    const cheer = moving && !calm && Math.floor(time * 6 + i) % 3 === 0 ? 1 : 0;
+    box(["#f8b800", "#f85898", "#fcfcfc", "#58d854"][i % 4], x, 35 + (i % 4) * 2 - cheer, 1, 2);
   }
-  const moving = state.hand > 0.35;
-  const hop = moving && !calm ? Math.abs(Math.sin(time * 7)) * 6 : 0;
-  box("#f8b800", 112, 54 - hop, 5, 4);
-  box("#e45c10", 112, 58 - hop, 5, 6);
-  if (state.climb > 0.9) box("#e02020", 124, 26, 10, 6);
+  box("#0f7a45", 75, 45, 78, 6);
+  box("#c8502c", 75, 51, 78, 28);
+  for (const y of [51, 60, 69, 78]) box("#fcfcfc", 75, y, 78, 1);
+  let lift = 0;
+  for (let i = 1; i < 6; i++) {
+    const x = 98 + i * 105 - run;
+    box("#fcfcfc", x, 59, 1, 10);
+    box("#fcfcfc", x + 5, 59, 1, 10);
+    box("#f8b800", x, 58, 6, 2);
+    if (Math.abs(x - 98) < 16) lift = Math.round(12 * Math.cos(((x - 98) / 16) * (Math.PI / 2)));
+  }
+  for (let y = 51; y < 79; y += 4) for (let i = 0; i < 2; i++) box((y / 4 + i) % 2 < 1 ? "#fcfcfc" : "#1a1020", 104 + 620 - run + i * 3, y, 3, 4);
+  const stride = moving && !lift ? Math.floor(state.race * 90) % 2 : 0;
+  const y = 66 - lift;
+  box("#7a4a20", 98, y - 15, 5, 3);
+  box(SKIN, 98, y - 12, 5, 3);
+  box(MARTIN.shirt, 97, y - 9, 6, 5);
+  box(SKIN, stride ? 103 : 94, y - 8, 3, 2);
+  box("#fcfcfc", 97, y - 4, 6, 2);
+  box(SKIN, 96 - (lift || stride ? 2 : 0), y - 2, 2, 3);
+  box(SKIN, 101 + (lift || stride ? 2 : 0), y - 2, 2, 3);
   g.restore();
   kid(142, 140, NICLAS);
   kid(98, 140, MARTIN, { arm: 2 + Math.round(state.hand * 20), bandage: true, tall: 3, band: state.name === "end" });
@@ -209,7 +230,7 @@ function evening(time) {
   box("#fcfcfc", 9, 109 - Math.round(0.35 * 76), 18, 1);
 }
 
-const state = { name: "intro", since: 0, run: 0, speed: 0, hand: 1, climb: 0, steps: 0 };
+const state = { name: "intro", since: 0, run: 0, speed: 0, hand: 1, race: 0, steps: 0 };
 let shards = [];
 let clock = 0;
 let refocus = false;
@@ -240,8 +261,8 @@ const press = {
     jingle([392, 330, 262]);
   },
   hospital() {
-    Object.assign(state, { hand: 1, climb: 0 });
-    go("evening", "Of course they could. Tap to keep the finger up. If the hand sinks below the line, the climbing stops.", "Finger up!");
+    Object.assign(state, { hand: 1, race: 0 });
+    go("evening", "Of course they could. It was probably Track & Field, a game about hitting buttons as fast as you can. Tap to run, but keep that finger up! Below the line, he stops.", "Finger up!");
     jingle([523, 659, 784]);
   },
   evening() {
@@ -249,7 +270,7 @@ const press = {
     tone(500 + state.hand * 400, 700 + state.hand * 400, 0.06);
   },
   end() {
-    Object.assign(state, { run: 0, speed: 0, hand: 1, climb: 0 });
+    Object.assign(state, { run: 0, speed: 0, hand: 1, race: 0 });
     shards = [];
     intro();
   },
@@ -290,10 +311,10 @@ function update(delta) {
     go("crashed", "It was a very clean window. Martin landed on the shop floor and, by some miracle, hurt only one finger. Niclas had been about to do exactly the same.", "To the hospital");
   } else if (state.name === "evening") {
     state.hand = Math.max(0, state.hand - delta * 0.34);
-    if (state.hand > 0.35) state.climb += delta / 11;
-    if (state.climb >= 1) {
+    if (state.hand > 0.35) state.race += delta / 11;
+    if (state.race >= 1) {
       state.hand = 1;
-      go("end", "Summit! That is dedication. From then on, they had a name for him at Videomix: Rambo.", "Play again");
+      go("end", "First across the line! That is dedication. From then on, they had a name for him at Videomix: Rambo.", "Play again");
       jingle([523, 523, 659, 784, 659, 784, 1047]);
     }
   }
