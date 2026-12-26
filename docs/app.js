@@ -1,21 +1,21 @@
-import { Controls, VALID } from "./controls.js?v=7";
-import { bpmToTempo, interpret } from "./prompt.js?v=7";
-import { FAVOURITES, inventSeveral } from "./ideas.js?v=7";
-import { Game } from "./game.js?v=7";
-import { randomFrom } from "./engine.js?v=7";
-import { CLIMBERS, SHARED, STAND, Scene } from "./scene.js?v=7";
-import { Sheet } from "./sheet.js?v=7";
-import { toWav } from "./synth.js?v=7";
+import { Controls, VALID } from "./controls.js?v=8";
+import { bpmToTempo, interpret } from "./prompt.js?v=8";
+import { FAVOURITES, inventSeveral } from "./ideas.js?v=8";
+import { Game } from "./game.js?v=8";
+import { randomFrom } from "./engine.js?v=8";
+import { CLIMBERS, SHARED, STAND, Scene } from "./scene.js?v=8";
+import { Sheet } from "./sheet.js?v=8";
+import { toWav } from "./synth.js?v=8";
 
 const $ = (id) => document.getElementById(id);
 const BARS = 16;
 const CHRISTMAS = "Christmas 1986";
 
 const scene = new Scene($("scene"));
-const worker = new Worker("worker.js?v=7", { type: "module" });
+const worker = new Worker("worker.js?v=8", { type: "module" });
 
 let games = {}, learned = {}, isReady = false;
-const wordsLoaded = fetch("words.json?v=7").then((r) => (r.ok ? r.json() : {})).then((table) => (learned = table), () => {}); // optional
+const wordsLoaded = fetch("words.json?v=8").then((r) => (r.ok ? r.json() : {})).then((table) => (learned = table), () => {}); // optional
 let audio = null, output = null;
 let song = null; // the song being composed or played
 let requests = 0;
@@ -130,7 +130,7 @@ function play() {
   }
   $("player").hidden = false;
   $("save").disabled = true;
-  $("link").value = linkTo(song);
+  $("link").value = `♪ ${song.text}: ${linkTo(song)}`; // apps that shorten links hide the words in them
   scene.setMood(place());
   measure();
   $("status").setAttribute("aria-busy", "true"); // spares screen readers the running count
@@ -375,22 +375,38 @@ function showLink(open) {
   $("share").setAttribute("aria-expanded", open);
   $("copy").textContent = "Copy";
 }
+function selectLink() {
+  $("link").focus({ preventScroll: true });
+  $("link").setSelectionRange(0, $("link").value.length); // select() alone is not enough on iOS
+}
 $("share").onclick = () => {
   const open = $("share-box").hidden;
   showLink(open);
-  if (open) $("link").select();
+  if (!open) return;
+  selectLink();
+  $("share-box").scrollIntoView({ block: "nearest" }); // on a phone it opens below the screen
 };
-$("link").onfocus = () => $("link").select();
+$("link").onclick = selectLink;
 $("copy").onclick = async () => {
-  $("link").select();
+  selectLink();
+  // Browsers inside other apps often block the modern way, so the old one goes first, while the tap still counts.
+  let copied = false;
+  try {
+    copied = document.execCommand("copy");
+  } catch {}
   try {
     await navigator.clipboard.writeText($("link").value);
-    $("copy").textContent = "Copied!";
-    setTimeout(() => ($("copy").textContent = "Copy"), 2000);
-  } catch {
-    status("Your browser blocked copying. The link is selected, so copy it from the box.");
-  }
+    copied = true;
+  } catch {}
+  $("copy").textContent = copied ? "Copied!" : "Copy";
+  if (copied) setTimeout(() => ($("copy").textContent = "Copy"), 2000);
+  else status("Copying is blocked here. Hold a finger on the link and choose Copy.");
 };
+// Phones have a share menu of their own, with messages, mail and copy in it.
+$("send").hidden = !navigator.share || !matchMedia("(pointer: coarse)").matches;
+$("send").onclick = () => navigator.share({ text: $("link").value }).catch((error) => {
+  if (error.name !== "AbortError") status("The share menu did not open. Use Copy instead.");
+});
 
 $("save").onclick = () => {
   const link = document.createElement("a");

@@ -181,6 +181,9 @@ body.climbing { touch-action: manipulation; user-select: none; }
 #share { margin-left: auto; background: #b02070; box-shadow: inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 #6a0f42, inset var(--px) var(--px) 0 #f85898; }
 #share:hover:not(:disabled) { background: #c92a82; }
 #link { font-size: 12px; }
+@media (pointer: coarse) { #link { font-size: 16px; } } /* as above: no zoom on iOS */
+#share-box { flex-wrap: wrap; scroll-margin: 16px; }
+#link { flex-basis: 180px; }
 #copy { min-width: 108px; }
 
 #status { min-height: 1.7em; margin: 14px 0 0; font-size: 10px; }

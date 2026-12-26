@@ -1,7 +1,7 @@
 // Browse the training songs. The originals can only be heard when the page runs on your own computer,
 // where `chipclimber serve` reads them from the downloaded dataset.
-import { tempoToBpm } from "./prompt.js?v=7";
-import { Synth } from "./synth.js?v=7";
+import { tempoToBpm } from "./prompt.js?v=8";
+import { Synth } from "./synth.js?v=8";
 
 const $ = (id) => document.getElementById(id);
 const FAVOURITE = "Ice Climber";
@@ -96,7 +96,7 @@ function show({ games, fields }) {
 }
 
 async function start() {
-  const response = await fetch("collection.json?v=7");
+  const response = await fetch("collection.json?v=8");
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const data = await response.json();
   if (isLocal) canListen = await fetch("local/ping").then((r) => r.ok, () => false);
