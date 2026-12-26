@@ -1,3 +1,33 @@
-[tool.black]
-line-length = 100  # Change max line length
-target-version = ['py311']  # Change target Python version
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chipclimber"
+version = "1.0.0"
+description = "A tiny transformer that composes NES-style chiptunes, on your laptop and in the browser"
+readme = "README.md"
+license = { file = "LICENSE" }
+authors = [{ name = "Niclas Kjäll-Ohlsson" }]
+requires-python = ">=3.10"
+dependencies = ["mido", "numpy", "torch>=2.4"]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+words = ["model2vec"]
+
+[project.scripts]
+chipclimber = "chipclimber.cli:main"
+
+[project.urls]
+Repository = "https://github.com/niclasko/chipclimber"
+Demo = "https://niclasko.github.io/chipclimber"
+
+[tool.setuptools]
+packages = ["chipclimber"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

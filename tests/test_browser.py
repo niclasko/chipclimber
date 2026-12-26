@@ -1,0 +1,134 @@
+"""Checks that the JavaScript in docs/ agrees with the Python it mirrors. Needs Node.js 22+."""
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import numpy as np
+import pytest
+import torch
+
+from chipclimber import tokenizer as tk
+from chipclimber.export import export
+from chipclimber.generate import Grammar
+from chipclimber.model import ChipClimber, ModelConfig, save
+
+DOCS = Path(__file__).parent.parent / "docs"
+pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="Node.js is not installed")
+
+
+def run_node(folder: Path, script: str):
+    file = folder / "check.mjs"
+    imports = "".join(
+        f'import * as {name} from "{(DOCS / name).as_uri()}.js";\n' for name in ("engine", "prompt")
+    )
+    file.write_text('import fs from "node:fs";\n' + imports + script, encoding="utf-8")
+    result = subprocess.run(
+        ["node", str(file)], check=False, capture_output=True, text=True, cwd=folder
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+@pytest.fixture(scope="module")
+def exported(tmp_path_factory):
+    torch.manual_seed(0)
+    folder = tmp_path_factory.mktemp("browser")
+    config = ModelConfig(vocab=len(tk.VOCAB), context=64, dim=32, layers=2, heads=2, hidden=48)
+    model = ChipClimber(config).eval()
+    for parameter in model.parameters():  # larger weights make differences easy to see
+        if parameter.dim() == 2:
+            parameter.data *= 5
+    save(model, folder / "model.pt")
+    export(folder / "model.pt", folder / "model.bin")
+    for parameter in model.parameters():  # round like the exporter, to compare only the math
+        if parameter.dim() == 2:
+            scale = parameter.data.abs().amax(1, keepdim=True) / 127
+            parameter.data = (parameter.data / scale).round() * scale
+    return folder, model
+
+
+LOAD = """
+const file = fs.readFileSync("model.bin");
+const model = engine.parseModel(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
+"""
+
+
+def test_browser_engine_matches_pytorch(exported):
+    folder, model = exported
+    tokens = torch.randint(5, len(tk.VOCAB), (1, 50))
+    script = f"""{LOAD}
+    const transformer = new engine.Transformer(model);
+    const all = {tokens[0].tolist()}.map((t) => [...transformer.step(t)]);
+    console.log(JSON.stringify(all));
+    """
+    theirs = np.array(run_node(folder, script))
+    ours = model(tokens)[0].detach().numpy()
+    np.testing.assert_allclose(theirs, ours, atol=1e-3)
+
+
+def test_browser_grammar_matches_python(exported):
+    folder, _ = exported
+    rng, grammar = np.random.default_rng(0), Grammar(3)
+    walk, expected = [], []
+    while not grammar.done:
+        allowed = np.flatnonzero(grammar.allowed())
+        expected.append(allowed.tolist())
+        # Favour higher ids now and then so the walk moves through bars instead of stalling.
+        walk.append(int(rng.choice(allowed)))
+        grammar.push(walk[-1])
+    script = f"""{LOAD}
+    const grammar = new engine.Grammar(model.vocab, 3);
+    const ids = model.vocab.map((_, i) => i);
+    console.log(JSON.stringify({walk}.map((token) => {{
+      const allowed = ids.filter((id) => grammar.allows(id));
+      grammar.push(token);
+      return allowed;
+    }})));
+    """
+    assert run_node(folder, script) == expected
+
+
+def test_tempo_buckets_agree(tmp_path):
+    speeds = [82, 97, 110, 128.5, 145, 163]
+    script = f"console.log(JSON.stringify({speeds}.map(prompt.bpmToTempo)));"
+    assert run_node(tmp_path, script) == [tk.tempo_index(900 / s) for s in speeds]
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("final boss, fast and angry", {"scene": "boss", "mode": "minor", "energy": "frantic"}),
+        ("calm underwater", {"scene": "water", "energy": "calm"}),
+        ("ice climber", {"scene": "stage", "mode": "major", "energy": "busy"}),
+        ("game over", {"scene": "gameover", "mode": "minor"}),
+        ("happy town at 100 bpm", {"scene": "town", "mode": "major", "bpm": 100}),
+        ("something like Dragon Quest", {"mode": "major", "energy": "calm", "bpm": 113}),
+    ],
+)
+def test_prompts(tmp_path, text, expected):
+    games = {"Dragon Quest": {"scene": "town", "mode": "major", "energy": "calm", "tempo": "9"}}
+    options = f"{{ games: {json.dumps(games)}, random: () => 0.5 }}"
+    result = run_node(
+        tmp_path, f"console.log(JSON.stringify(prompt.interpret({json.dumps(text)}, {options})));"
+    )
+    assert {key: result[key] for key in expected} == expected
+
+
+def test_learned_words_fill_gaps_but_never_overrule_the_list(tmp_path):
+    script = """
+    const learned = { lighthouse: [7, 0.4, -0.3], boss: [7, 9, 0] };
+    const scene = (text) => prompt.interpret(text, { learned, random: () => 0.5 }).scene;
+    console.log(JSON.stringify(["old lighthouse", "boss", "lighthouse boss"].map(scene)));
+    """
+    assert run_node(tmp_path, script) == ["water", "boss", "boss"]
+
+
+def test_not_fast_is_slower_than_fast(tmp_path):
+    script = """
+    const bpm = (text) => prompt.interpret(text, { random: () => 0.5 }).bpm;
+    console.log(JSON.stringify([bpm("not too fast"), bpm("song"), bpm("fast")]));
+    """
+    slow, normal, fast = run_node(tmp_path, script)
+    assert slow < normal < fast

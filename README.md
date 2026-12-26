@@ -1,16 +1,62 @@
-# TinyTransformer
+# Chipclimber
 
-Train a mini transformer model to generate midi music in the style of Nintendo 8-bit (NES) game music. The source of the NES midi music training data is https://github.com/chrisdonahue/nesmdb.
+Type a mood, get an 8-bit song. Chipclimber is a small transformer that composes NES-style chiptunes. It trains in under an hour on a laptop GPU and runs entirely in the browser.
 
-Prerequisites:
-- Install https://famistudio.org/ to listen to NES midi music.
+**[Play with it here](https://niclasko.github.io/chipclimber/)** | [Model on Hugging Face](https://huggingface.co/niclasko/chipclimber)
 
-#### Howto (Windows)
-1. .\create_env.ps1
-2. Run notebook .\notebooks\TestTinyTransformer.ipynb
+The name is a nod to climbing an icy mountain in 1986. "Chip" is for chiptune, music made by a console's sound chip.
 
-#### Project next steps
-- Train on more data.
-- Train in Azure with more capable GPUs (e.g., H100s)
+## Use it
 
-Niclas Kjäll-Ohlsson, 2025.
+Install [PyTorch](https://pytorch.org/get-started/locally/) for your hardware first, then:
+
+```
+pip install -e .
+chipclimber train --minutes 45
+chipclimber generate --scene boss --mode minor --energy frantic --bpm 160
+```
+
+| Command | What it does |
+|---|---|
+| `chipclimber prepare` | Downloads and tokenizes the dataset (`train` does this for you) |
+| `chipclimber train` | Trains within a time budget and keeps the best checkpoint |
+| `chipclimber generate` | Writes new songs as MIDI files to `songs/` |
+| `chipclimber evaluate` | Scores the model on unseen games and checks for copied melodies |
+| `chipclimber export` | Writes the browser model to `docs/model.bin` |
+| `chipclimber words` | Relearns the word table in `docs/words.json` (needs `pip install model2vec`) |
+| `chipclimber serve` | Runs the web app at http://localhost:8000 |
+
+Add `--help` to any command for its options. NVIDIA, AMD (ROCm), Apple and CPU are detected automatically.
+
+For AMD Ryzen AI Max (Radeon 8060S or 8050S) on Windows, this PyTorch build works:
+
+```
+pip install --pre torch --index-url https://rocm.nightlies.amd.com/v2/gfx1151/
+```
+
+No GPU? Open [notebooks/train_in_cloud.ipynb](notebooks/train_in_cloud.ipynb) in Kaggle or [Google Colab](https://colab.research.google.com/github/niclasko/chipclimber/blob/main/notebooks/train_in_cloud.ipynb).
+
+## How it works
+
+1. **Tokens.** Each song is snapped to a beat grid and written bar by bar, with all four NES voices (two pulses, triangle, noise) interleaved so the model hears them together. Pulse width, volume and envelope are kept.
+2. **Controls.** Every song starts with its scene, key, tempo, density and length. Scenes come from track titles, the rest is measured from the music.
+3. **Model.** A causal transformer with 7.6M parameters, rotary positions and SwiGLU. Training songs are randomly transposed and cropped.
+4. **Browser.** The weights are stored as 8-bit integers and run by a small hand-written WebAssembly kernel. There are no libraries and no server.
+5. **Prompts.** The web page turns your words into controls. A hand-written list covers common moods, places, speeds and game titles, and a table learned from track titles covers 21,000 other words. It reads words, not sentences.
+
+## Layout
+
+```
+chipclimber/   tokenizer, data, model, training, generation, export, command line
+docs/          the web app, served by GitHub Pages
+notebooks/     training on free cloud GPUs
+tests/         run with: pytest
+```
+
+## Data and credits
+
+Trained on [NES-MDB](https://github.com/chrisdonahue/nesmdb) by Chris Donahue, Huanru Henry Mao and Julian McAuley: transcriptions of soundtracks from 397 NES games. Those compositions belong to their owners and are not included here. The code is MIT licensed. The pixel font is Press Start 2P, under the SIL Open Font License.
+
+This is a fan project and is not affiliated with or endorsed by Nintendo.
+
+Niclas Kjäll-Ohlsson, 2025-2026.

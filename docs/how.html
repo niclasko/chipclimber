@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How Chipclimber works</title>
+  <meta name="description" content="How a 7.6M parameter transformer learns to write NES-style chiptunes, with everything needed to reproduce it.">
+  <meta name="theme-color" content="#05051c">
+  <link rel="preload" href="font.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="how.css">
+  <script type="module" src="how.js"></script>
+  <script type="module" src="room.js"></script>
+</head>
+<body>
+  <nav><a href="./">Play</a> <a href="https://github.com/niclasko/chipclimber">Code</a> <a href="https://huggingface.co/niclasko/chipclimber">Model</a></nav>
+
+  <header>
+    <h1>How it works</h1>
+    <p>Chipclimber is a 7.6 million parameter transformer that writes music for the four voices of an NES. It trains in 45 minutes on a laptop and runs in your browser. Here is the whole climb, step by step.</p>
+  </header>
+
+  <section id="story">
+    <canvas id="room" width="160" height="100" role="img" aria-label="Pixel art: two brothers, one with brown hair and one with blond, sit on the floor of a cozy country house with dark beams, late at night, next to a Christmas tree, playing a television game about climbing an icy mountain"></canvas>
+    <h2><span>Player 1: Martin. Player 2: Niclas.</span> Christmas 1986</h2>
+    <p>We were at our grandparents' country house, by an old water mill near Degeberga in the south of Sweden. My brother Martin was eight and I was six. We stayed up late, helping two small climbers up an icy mountain.</p>
+    <p>The game was Ice Climber, one of our first. The Nintendo had only been in Swedish shops since September, but Dad had already found one.</p>
+    <ol class="timeline">
+      <li><b>1983</b> Nintendo launches the console in Japan, as the Famicom</li>
+      <li><b>1985</b> Ice Climber comes out in Japan, and the console reaches the US as the NES</li>
+      <li><b>1 Sept 1986</b> The Swedish distributor Bergsala <a href="https://feber.se/spel/tut-i-luren---idag-ar-det-40-ar-sedan-nes-slapptes-i-sverige/495634/">launches it in Sweden</a></li>
+      <li><b>Christmas 1986</b> Two brothers do not want to go to bed</li>
+    </ol>
+    <p>This project is a small thank-you for those nights. The climbers on the front page are the two of us: Martin in orange, me in green. Ice Climber's start jingle and bonus stage music are among the songs the model learned from, so a little of that Christmas is in here too.</p>
+    <p>Niclas</p>
+    <p><a class="button" href="./#christmas">Play Christmas 1986</a></p>
+  </section>
+
+  <main>
+    <p class="lead">The whole idea in one line: <strong>write songs as text, then learn to guess what comes next.</strong> No background needed. The fold-out boxes hold the exact settings.</p>
+
+    <section>
+      <h2><span>Stage 1</span> Four voices</h2>
+      <p>An NES makes most of its music live, from four simple sound generators. The shape of a wave gives a voice its character. How often the shape repeats each second gives the pitch.</p>
+      <div id="waves" role="img" aria-label="Waveforms of pulse 1, pulse 2, triangle and noise"></div>
+      <p>The two pulses usually carry melody and harmony, the triangle plays bass, and the noise plays drums. So a song is just a list of notes: which voice, which pitch, when, and for how long. That is small enough for a small model to learn.</p>
+      <p>Our songs come from <a href="https://github.com/chrisdonahue/nesmdb">NES-MDB</a>, a collection of 5,278 tracks from 397 games.</p>
+    </section>
+
+    <section>
+      <h2><span>Stage 2</span> Find the beat</h2>
+      <p><strong>Problem:</strong> the files say when each note starts, but not where the beat is. The same rhythm at two speeds looks like two unrelated lists of numbers.</p>
+      <p><strong>Idea:</strong> find the step that all the gaps between notes are multiples of. If notes start 8, 16 and 24 frames apart (the NES draws 60 frames per second), the step is probably 8.</p>
+      <p>We try every step <math><mi>s</mi></math> and score how close each gap <math><mi>g</mi></math> comes to a whole number of steps. A perfect fit scores 1, a miss scores near 0:</p>
+      <math display="block">
+        <mi>fit</mi><mo>(</mo><mi>s</mi><mo>)</mo><mo>=</mo>
+        <munder><mi>average</mi><mi>g</mi></munder>
+        <mspace width="0.3em"></mspace>
+        <mi>exp</mi><mo>(</mo><mo>-</mo>
+        <msup><mrow><mo>(</mo><mfrac><mtext>distance from g to the nearest multiple of s</mtext><mn>0.8</mn></mfrac><mo>)</mo></mrow><mn>2</mn></msup>
+        <mo>)</mo>
+      </math>
+      <p>The best step becomes a sixteenth note. Every note then snaps to a grid of 32 positions per bar, and fast and slow songs finally look alike.</p>
+      <details>
+        <summary>Exact settings</summary>
+        <p>Steps from 5.5 to 11 frames, 0.02 apart. That range covers one doubling, so a song cannot match both a step and its double. Gaps are measured between each note start and the next four, keeping those of 3 to 100 frames. Small steps fit by luck more often, so we correct for chance: score = (fit − c) / (1 − c), with c = 0.8√π / s. We drop songs scoring below 0.35, tracks with fewer than 24 notes, and duplicates. That leaves 3,061 songs for training.</p>
+      </details>
+    </section>
+
+    <section>
+      <h2><span>Stage 3</span> Songs become text</h2>
+      <p>Now we can write music as a string of words, called <strong>tokens</strong>. There are 362 in total. One bar might begin like this, coloured by voice:</p>
+      <p class="tokens" data-tokens="BAR pos_0 timbre_2_2_1 p1_69 dur_4 p2_64 dur_4 tr_45 dur_8 timbre_3_0_1 no_13 dur_1 pos_4 p1_72 dur_4"></p>
+      <p>Read it as: new bar, at position 0, pulse 1 plays pitch 69 (the A that orchestras tune to) for 4 grid steps, together with a second pulse, a bass note and a drum hit. At position 4, pulse 1 moves up to a C. A <code>timbre</code> token sets the sound: volume, wave shape and fade.</p>
+      <p>Each song starts with tokens that describe it. These become our steering wheel later:</p>
+      <p class="tokens" data-tokens="BOS scene_boss mode_minor tempo_1 energy_busy length_long"></p>
+      <p>The scene comes from keywords in the track's title. The rest is measured from the notes.</p>
+    </section>
+
+    <section>
+      <h2><span>Stage 4</span> A machine that looks back</h2>
+      <p>The model reads the tokens so far and gives every possible next token a probability. It is a <strong>transformer</strong>, the same family of model as ChatGPT, only thousands of times smaller.</p>
+      <p>First, each token is swapped for a list of 320 numbers, its <strong>embedding</strong>. These start out random. Training moves them until tokens used in similar ways have similar numbers.</p>
+      <p>Then comes <strong>attention</strong>, which lets each token gather information from earlier ones. Each token makes three things: a query (what am I looking for?), a key (what do I contain?) and a value (what do I pass on?). A bass note could look for the previous bass notes, or for the melody above it.</p>
+      <math display="block">
+        <mi>attention</mi><mo>=</mo>
+        <mi>softmax</mi><mo>(</mo><mfrac><mrow><mi>Q</mi><msup><mi>K</mi><mi>T</mi></msup></mrow><msqrt><mi>d</mi></msqrt></mfrac><mo>+</mo><mi>M</mi><mo>)</mo><mi>V</mi>
+      </math>
+      <p>In words: <math><mi>Q</mi><msup><mi>K</mi><mi>T</mi></msup></math> scores how well each query matches each key. Dividing by <math><msqrt><mi>d</mi></msqrt></math>, where <math><mi>d</mi></math> is the length of a key, keeps the scores in a sensible range. Softmax turns them into shares that add up to 1, and each token receives that mix of the values <math><mi>V</mi></math>.</p>
+      <p>The mask <math><mi>M</mi></math> hides the future by setting those scores to minus infinity, so their share is 0. It is easy to forget. The first version of this project did, so the model could see the very notes it was supposed to guess. It was like practising for an exam with the answers showing.</p>
+      <p>After looking back, a small network processes each token on its own. We stack this pair, look back and then think, six times. All the adjustable numbers inside, the <strong>parameters</strong>, add up to 7.6 million.</p>
+      <details>
+        <summary>Exact settings</summary>
+        <table>
+          <tr><th>Layers, attention heads</th><td>6, 5 (so d = 64)</td></tr>
+          <tr><th>Width, hidden width</th><td>320, 864</td></tr>
+          <tr><th>Memory</th><td>1,536 tokens</td></tr>
+          <tr><th>Position</th><td>RoPE: queries and keys are rotated by an angle that grows with position, so a match depends on distance</td></tr>
+          <tr><th>Small network</th><td>SwiGLU: W₃(SiLU(W₁x) ⊙ W₂x)</td></tr>
+          <tr><th>Normalization</th><td>RMSNorm before each part</td></tr>
+          <tr><th>Biases, embeddings</th><td>none, input and output shared</td></tr>
+          <tr><th>Starting values</th><td>std 0.02, residual outputs 0.02 / √12</td></tr>
+        </table>
+      </details>
+    </section>
+
+    <section>
+      <h2><span>Stage 5</span> Descend to climb</h2>
+      <p>To learn, the model needs to know how wrong it is. We measure its <strong>surprise</strong> at the token that really came next:</p>
+      <math display="block">
+        <mi>loss</mi><mo>=</mo><mo>-</mo><mi>ln</mi><mspace width="0.2em"></mspace><mi>p</mi><mo>(</mo><mtext>the right token</mtext><mo>)</mo><mtext>, averaged over all tokens</mtext>
+      </math>
+      <p>If it gave the right token 50%, the loss is 0.69. If it gave it 1%, the loss is 4.6. Pure guessing among 362 tokens gives 5.9.</p>
+      <p>Calculus tells us, for each of the 7.6 million parameters, which direction lowers the loss. We nudge them all a little that way, show the model new music, and repeat 2,752 times. That is <strong>gradient descent</strong>: walking downhill in the fog, one small step at a time.</p>
+      <figure>
+        <div id="chart"></div>
+        <figcaption>Loss during our 45 minutes of training. Lower is better.</figcaption>
+      </figure>
+      <p>The blue line matters most. It is measured on games the model never trained on, so memorizing cannot help it. It ends at 1.06, and since <math><msup><mi>e</mi><mn>1.06</mn></msup><mo>≈</mo><mn>2.9</mn></math>, the model is about as unsure as if it were choosing between three tokens instead of 362.</p>
+      <p>Near the end the orange line dips below the blue one. The model is starting to know its training songs better than music in general, so this is a good place to stop. To delay that moment we shift each song up or down by up to 6 semitones. A tune in another key is still the same tune, so this gives us extra practice material for free.</p>
+      <details>
+        <summary>Exact settings</summary>
+        <table>
+          <tr><th>Optimizer</th><td>AdamW, β = (0.9, 0.95), weight decay 0.1 on matrices</td></tr>
+          <tr><th>Step size</th><td>10⁻³ · min(1, step / 200) · (0.02 + 0.49(1 + cos πt)), where t is the share of the time budget used</td></tr>
+          <tr><th>Batch</th><td>16 × 1,536 tokens, gradients clipped at 1.0</td></tr>
+          <tr><th>Dropout, precision</th><td>0.1, bfloat16</td></tr>
+          <tr><th>Starting point</th><td>40% from the start of the song, otherwise from a random bar</td></tr>
+          <tr><th>Label noise</th><td>tempo ±1 step, scene hidden 15% of the time</td></tr>
+        </table>
+      </details>
+      <!-- results -->
+    </section>
+
+    <section>
+      <h2><span>Stage 6</span> Press play</h2>
+      <p>To compose, we give the model the description tokens and let it guess the next token. We add that guess to the song, and repeat.</p>
+      <p>Always taking the likeliest token tends to get stuck in loops, so we draw at random, in proportion to the probabilities. We first drop the unlikely tail, keeping the top options that together cover 95%. A few hard rules block anything unplayable, such as a pitch without a length.</p>
+      <p>All of this happens in your browser. To keep the download small, each parameter is rounded to one of 255 levels, so it fits in 8 bits. An 8-bit model for 8-bit music, 7.7 MB in total.</p>
+      <details>
+        <summary>Exact settings</summary>
+        <p>Scores are divided by a temperature of 0.95 before softmax, which slightly favours likely tokens. Each matrix row w is stored as round(w / a) with a = max|w| / 127. A 444-byte WebAssembly kernel does the matrix math, and a small software sound chip plays the notes.</p>
+      </details>
+    </section>
+
+    <section>
+      <h2><span>Stage 7</span> From your words to music</h2>
+      <p>The model only understands its own 362 tokens, so your words must become description tokens first. "Spooky castle" turns into <code>scene_dungeon</code> and <code>mode_minor</code>. A hand-written list covers common words and game titles.</p>
+      <p>What about words not on the list? Language researchers have published <strong>word vectors</strong>: numbers for each word, arranged so that words with similar meanings lie close together. We learned which regions go with which scenes, using the track titles. Now "jellyfish" can count as water even if no track ever mentioned one.</p>
+      <p>Does it work? We hid every title containing a keyword, then asked where that word belongs. It chose the right scene out of 13 for 59 of 96 keywords. Chance would get about 7.</p>
+      <details>
+        <summary>Exact settings</summary>
+        <p>Vectors from <a href="https://huggingface.co/minishlab/potion-base-8M">potion-base-8M</a> (256 numbers per word), then logistic regression from titles to scene, key and density with an L2 penalty of 0.001. A word picks a scene only when its probability is at least 0.17. The result is a table of about 21,000 words, so no language model is needed in the browser. Nothing you type leaves your device.</p>
+      </details>
+    </section>
+
+    <section>
+      <h2><span>Bonus</span> Your turn</h2>
+      <p>Install <a href="https://pytorch.org/get-started/locally/">PyTorch</a>, then:</p>
+      <pre><code>git clone https://github.com/niclasko/chipclimber
+cd chipclimber
+pip install -e .
+chipclimber train --minutes 45
+chipclimber evaluate
+chipclimber export
+chipclimber serve</code></pre>
+      <p>We used an HP ZBook Ultra G1a 14 laptop: AMD Ryzen AI Max+ 395, Radeon 8060S graphics, and 64 GB of memory shared between the two. The budget is in minutes, so a faster GPU takes more steps in the same time. No GPU? There is a <a href="https://github.com/niclasko/chipclimber/blob/main/notebooks/train_in_cloud.ipynb">notebook for Kaggle and Colab</a>.</p>
+      <p><a class="button" href="./">Play a song</a></p>
+    </section>
+  </main>
+
+  <footer>A fan project, not affiliated with Nintendo. The training songs belong to their composers and publishers.</footer>
+</body>
+</html>

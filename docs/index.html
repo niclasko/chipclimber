@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chipclimber: type a mood, get an 8-bit song</title>
+  <meta name="description" content="A tiny transformer that composes NES-style chiptunes in your browser from whatever you type.">
+  <meta name="theme-color" content="#05051c">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%231b2f7d' d='M0 0h8v8H0z'/><path fill='%237fd4ff' d='M3 2h2v1h1v2h1v2H1V5h1V3h1z'/><path fill='%23fff' d='M3 2h2v1h1v1H5v1H4V4H2V3h1z'/></svg>">
+  <link rel="preload" href="font.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <canvas id="scene" aria-hidden="true"></canvas>
+
+  <header>
+    <h1><span>CHIP</span><span>CLIMBER</span></h1>
+    <p id="banner" hidden></p>
+  </header>
+
+  <main id="panel">
+    <form id="form">
+      <label for="prompt">What should we play?</label>
+      <div class="row">
+        <input id="prompt" type="text" maxlength="160" autocomplete="off" spellcheck="false" placeholder="a snowy mountain climb with my brother">
+        <button id="play" type="submit" disabled>Loading</button>
+      </div>
+    </form>
+
+    <div id="ideas" class="chips" role="group" aria-label="Ideas"></div>
+
+    <div id="player" hidden>
+      <div class="controls">
+        <label>Scene <select id="scene-select"></select></label>
+        <label hidden>Key <select id="mode-select"><option>major</option><option>minor</option></select></label>
+        <label>Notes <select id="energy-select"></select></label>
+        <label>Speed <select id="tempo-select"></select></label>
+      </div>
+      <div class="actions">
+        <button id="again" type="button">New take</button>
+        <button id="stop" type="button">Stop</button>
+        <button id="share" type="button">Copy link</button>
+        <button id="save" type="button" disabled>Save WAV</button>
+      </div>
+    </div>
+
+    <p id="status" role="status">Loading the composer...</p>
+  </main>
+
+  <footer>
+    <p><a href="how.html#story">For my brother Martin and our dad Bobbo. Christmas 1986.</a></p>
+    <a href="how.html">How it works</a> <a href="https://github.com/niclasko/chipclimber">Code</a></footer>
+</body>
+</html>

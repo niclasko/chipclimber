@@ -1,0 +1,136 @@
+"""Sample songs with a grammar mask, and measure how original they are."""
+
+from __future__ import annotations
+
+import itertools
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from . import data
+from . import tokenizer as tk
+from .model import ChipClimber
+
+_KIND = [t.partition("_")[0] for t in tk.VOCAB]
+_VALUE = [t.partition("_")[2] for t in tk.VOCAB]
+_IS = {k: np.array([x == k for x in _KIND]) for k in set(_KIND)}
+_POSITION = np.array([int(v) if k == "pos" else -1 for k, v in zip(_KIND, _VALUE)])
+_VOICE = np.array([tk.VOICES.index(k) if k in tk.VOICES else -1 for k in _KIND])
+
+
+class Grammar:
+    """Tracks one song and says which tokens may come next, so output is always playable."""
+
+    def __init__(self, bars: int, can_end: bool = False):
+        self.bars, self.can_end = bars, can_end
+        self.bar, self.position, self.voice, self.kind = 0, -1, -1, "start"
+
+    def push(self, token: int) -> None:
+        self.kind = _KIND[token]
+        if self.kind == "BAR":
+            self.bar, self.position, self.voice = self.bar + 1, -1, -1
+        elif self.kind == "pos":
+            self.position, self.voice = _POSITION[token], -1
+        elif self.kind in tk.VOICES:
+            self.voice = _VOICE[token]
+
+    @property
+    def done(self) -> bool:
+        return self.kind == "EOS"
+
+    def allowed(self) -> np.ndarray:
+        if self.kind == "start":
+            return _IS["BAR"]
+        if self.kind in tk.VOICES:
+            return _IS["dur"]
+        later_voice = _VOICE > self.voice
+        if self.kind == "timbre":
+            return later_voice & ~_IS["tr"]
+        # The last voice is noise, so a timbre can only follow while some voice is left to play it.
+        note = later_voice | (_IS["timbre"] if self.voice < 3 else False)
+        if self.kind == "pos":
+            return note
+        move = _POSITION > self.position
+        end = _IS["EOS"] if self.bar >= self.bars else _IS["BAR"]
+        if self.can_end and self.kind == "dur":
+            end = end | _IS["EOS"]
+        return (move if self.kind == "BAR" else move | note) | end
+
+
+@torch.no_grad()
+def generate(
+    model: ChipClimber,
+    controls: list[dict[str, str]],
+    bars: int = 16,
+    temperature: float = 0.95,
+    top_p: float = 0.95,
+    seed: int | None = None,
+) -> list[list[int]]:
+    """Generate one song per entry in `controls`, as a batch."""
+    device = model.embed.weight.device
+    if seed is not None:
+        torch.manual_seed(seed)
+    songs = [tk.encode_controls(c) for c in controls]
+    grammars = [Grammar(bars) for _ in songs]
+    cache: list[list] = [[] for _ in model.blocks]
+    tokens = torch.tensor(songs, device=device)
+    while not all(g.done for g in grammars) and len(songs[0]) < model.config.context:
+        logits = model(tokens, cache)[:, -1].float() / max(temperature, 1e-4)
+        mask = np.stack([_IS["PAD"] if g.done else g.allowed() for g in grammars])
+        logits[~torch.from_numpy(mask).to(device)] = -torch.inf
+        ordered, order = logits.softmax(-1).sort(descending=True)
+        ordered[ordered.cumsum(-1) - ordered > top_p] = 0
+        chosen = order.gather(1, torch.multinomial(ordered, 1))
+        for song, grammar, token in zip(songs, grammars, chosen[:, 0].tolist()):
+            song.append(token)
+            if not grammar.done:
+                grammar.push(token)
+        tokens = chosen
+    return [[t for t in song if t != tk.ID["PAD"]] for song in songs]
+
+
+def adherence(controls: list[dict[str, str]], songs: list[list[int]]) -> dict[str, float]:
+    """Do generated songs have the key and density that was asked for?"""
+    decoded = [tk.decode(song) for song in songs]
+    right = [tk.mode_of(s.notes) == c["mode"] for s, c in zip(decoded, controls)]
+    report = {"mode_correct": float(np.mean(right))}
+    for energy in tk.ENERGIES:
+        rates = [
+            len(s.notes) / (max(n.end for n in s.notes) * s.step / 120)
+            for s, c in zip(decoded, controls)
+            if c["energy"] == energy and s.notes
+        ]
+        report[f"notes_per_second_{energy}"] = float(np.mean(rates))
+    return report
+
+
+def _phrases(tokens: list[int], length: int = 12) -> set[tuple]:
+    """Runs of melody as (interval, time gap) pairs, so transposed copies still match."""
+    found = set()
+    notes = tk.decode([int(t) for t in tokens]).notes
+    for voice in ("p1", "p2"):
+        own = [n for n in notes if n.voice == voice]
+        moves = [(b.pitch - a.pitch, b.start - a.start) for a, b in itertools.pairwise(own)]
+        for i in range(len(moves) - length + 1):
+            phrase = tuple(moves[i : i + length])
+            if len({interval for interval, _ in phrase}) >= 4:  # skip trills and repeated notes
+                found.add(phrase)
+    return found
+
+
+def originality(root: Path, songs: list[list[int]]) -> dict[str, float]:
+    """Share of 13-note melodic phrases that also occur in training, next to a human baseline."""
+    known = set().union(*(_phrases(s) for s in data.load_split(root, "train")))
+
+    def copied(items) -> list[float]:
+        sets = [p for p in map(_phrases, items) if p]
+        return [len(p & known) / len(p) for p in sets]
+
+    ours, human = copied(songs), copied(data.load_split(root, "test"))
+    return {
+        "generated_mean": float(np.mean(ours)),
+        "generated_worst": float(np.max(ours)),
+        "unseen_games_mean": float(np.mean(human)),
+        "unseen_games_worst": float(np.max(human)),
+    }

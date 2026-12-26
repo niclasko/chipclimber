@@ -1,0 +1,100 @@
+[
+ {
+  "step": 200,
+  "minutes": 2.97,
+  "train": 3.4355,
+  "valid": 2.2654,
+  "tokens_per_second": 27550
+ },
+ {
+  "step": 400,
+  "minutes": 5.96,
+  "train": 1.9445,
+  "valid": 1.7176,
+  "tokens_per_second": 27458
+ },
+ {
+  "step": 600,
+  "minutes": 8.99,
+  "train": 1.6659,
+  "valid": 1.5567,
+  "tokens_per_second": 26987
+ },
+ {
+  "step": 800,
+  "minutes": 12.29,
+  "train": 1.5111,
+  "valid": 1.4243,
+  "tokens_per_second": 24880
+ },
+ {
+  "step": 1000,
+  "minutes": 15.53,
+  "train": 1.397,
+  "valid": 1.3452,
+  "tokens_per_second": 25260
+ },
+ {
+  "step": 1200,
+  "minutes": 18.79,
+  "train": 1.2887,
+  "valid": 1.2725,
+  "tokens_per_second": 25192
+ },
+ {
+  "step": 1400,
+  "minutes": 22.09,
+  "train": 1.2142,
+  "valid": 1.2111,
+  "tokens_per_second": 24790
+ },
+ {
+  "step": 1600,
+  "minutes": 25.35,
+  "train": 1.1209,
+  "valid": 1.15,
+  "tokens_per_second": 25185
+ },
+ {
+  "step": 1800,
+  "minutes": 28.57,
+  "train": 1.0391,
+  "valid": 1.1224,
+  "tokens_per_second": 25446
+ },
+ {
+  "step": 2000,
+  "minutes": 31.82,
+  "train": 1.0077,
+  "valid": 1.0891,
+  "tokens_per_second": 25217
+ },
+ {
+  "step": 2200,
+  "minutes": 35.12,
+  "train": 0.9666,
+  "valid": 1.0726,
+  "tokens_per_second": 24831
+ },
+ {
+  "step": 2400,
+  "minutes": 38.87,
+  "train": 0.9325,
+  "valid": 1.0595,
+  "tokens_per_second": 21830
+ },
+ {
+  "step": 2600,
+  "minutes": 42.53,
+  "train": 0.9083,
+  "valid": 1.0585,
+  "tokens_per_second": 22382
+ },
+ {
+  "step": 2752,
+  "minutes": 45.06,
+  "train": 0.9078,
+  "valid": 1.0576,
+  "tokens_per_second": 24612
+ }
+]
