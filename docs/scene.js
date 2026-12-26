@@ -69,6 +69,8 @@ export class Scene {
     this.calm = matchMedia("(prefers-reduced-motion: reduce)");
     this.theme = THEMES.default;
     this.camera = 0;
+    this.game = null;
+    this.now = 0; // the clock the game runs on
     this.bump = [0, 0, 0, 0];
     this.flash = 0;
     this.sparks = [];
@@ -129,6 +131,8 @@ export class Scene {
     this.drawMountain(g, middle, h, screenY, theme, position);
 
     for (let i = 0; i < 4; i++) this.bump[i] *= Math.exp(-delta * 9);
+    this.floorY = screenY(floor * FLOOR);
+    if (this.game && climb !== null) this.drawCrystals(g, middle, screenY, floor, time);
     for (let i = 1; i >= 0; i--) this.drawClimber(g, i, middle, screenY, floor, position - floor, climb !== null, time);
     this.drawSnow(g, w, h, time, delta);
     this.drawSparks(g, delta);
@@ -279,13 +283,46 @@ export class Scene {
     });
   }
 
-  drawClimber(g, index, middle, screenY, floor, within, playing, time) {
+  // Where a climber walks on a floor: from beside the hole below to under the next one.
+  path(floor) {
     const from = floor > 0 ? this.holeAt(floor) : -30;
     const to = this.holeAt(floor + 1);
-    const lag = index * 0.05; // the second climber follows a moment later
+    return { start: from + (floor > 0 ? Math.sign(to - from || 1) * 20 : 0), to };
+  }
+
+  drawCrystals(g, middle, screenY, floor, time) {
+    for (const level of [floor, floor + 1]) {
+      const { start, to } = this.path(level);
+      for (const { at, passed } of this.game.crystals(level)) {
+        if (passed) continue;
+        const x = Math.round(middle + start + (to - start) * (at / 0.8));
+        const y = screenY(level * FLOOR) - 27 + Math.round(Math.sin(time * 4 + at * 9));
+        g.fillStyle = "#3cbcfc";
+        g.fillRect(x - 1, y - 3, 3, 7);
+        g.fillRect(x - 2, y - 1, 5, 3);
+        g.fillStyle = "#fcfcfc";
+        g.fillRect(x - 1, y - 2, 1, 3);
+      }
+    }
+  }
+
+  // A burst in the colour of the climber who caught the crystal.
+  sparkle(player, position) {
+    const floor = Math.floor(position);
+    const { start, to } = this.path(floor);
+    const x = this.width / 2 + start + (to - start) * Math.min(1, (position - floor) / 0.8);
+    const y = this.floorY - 27;
+    for (let i = 0; i < 9; i++) {
+      const angle = (i / 9) * Math.PI * 2;
+      this.sparks.push({ x, y, vx: Math.cos(angle) * 34, vy: Math.sin(angle) * 34 - 16, life: 0.5, color: i % 3 ? CLIMBERS[player].h : "#fcfcfc" });
+    }
+  }
+
+  drawClimber(g, index, middle, screenY, floor, within, playing, time) {
+    const { start, to } = this.path(floor);
+    const player = this.game && index < this.game.players;
+    const lag = player ? 0 : index * 0.05; // the second climber follows a moment later
     const at = Math.max(0, within - lag);
-    const landing = floor > 0 ? Math.sign(to - from || 1) * 20 : 0;
-    const start = from + landing;
     let x, lift = 0, sprite = STAND, facing = to >= start ? 1 : -1;
     if (!playing) {
       x = -16 + index * 30;
@@ -294,9 +331,8 @@ export class Scene {
     } else if (at < 0.8) {
       const walk = at / 0.8;
       const beside = (index ? -9 : 9) * facing;
-      x = start + (to - start) * walk + beside * (1 - walk);
-      const hop = this.bump[index];
-      lift = Math.round(hop * 7);
+      x = start + (to - start) * walk + (player ? (this.game.players > 1 ? beside * 0.6 : 0) : beside * (1 - walk));
+      lift = Math.round(player ? this.game.height(index, this.now) * 20 : this.bump[index] * 7);
       sprite = lift > 2 ? JUMP : Math.floor(at * 32) % 2 ? STEP : STAND;
     } else {
       const jump = (at - 0.8) / 0.2;

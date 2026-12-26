@@ -163,6 +163,21 @@ input[type="range"]::-moz-range-thumb { width: 10px; height: 22px; border: 0; bo
 #sheet { position: static; z-index: 0; display: block; width: 100%; height: 88px; margin-top: 14px; }
 #ticker { display: flex; justify-content: flex-end; gap: 10px; height: 20px; margin-top: 6px; overflow: hidden; font-size: 8px; line-height: 20px; white-space: nowrap; color: #a9b7ea; }
 
+#game { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 10px; font-size: 10px; }
+#climb[aria-expanded="true"] { background: #0f7a45; box-shadow: inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 #07492a, inset var(--px) var(--px) 0 #58d854; }
+#players { flex: 0 0 216px; }
+#hint { flex: 1 1 200px; color: var(--ice); }
+#score { margin-left: auto; color: var(--gold); font-size: 14px; font-weight: 400; }
+/* While climbing, the panel docks to the bottom: only the live music and the game controls stay. */
+.climbing #ideas, .climbing #settings, .climbing #status, .climbing #form, .climbing .actions, .climbing #share-box, .climbing footer { display: none; }
+.climbing #panel { width: min(960px, calc(100vw - 24px)); padding: 10px 14px; }
+.climbing #sheet { height: 44px; margin-top: 0; }
+.climbing #ticker { margin-top: 2px; }
+.climbing #game { margin-top: 6px; }
+.climbing #players { flex: 0 0 216px; }
+body.climbing { touch-action: manipulation; user-select: none; }
+#prompt, #link { user-select: text; }
+
 #share { margin-left: auto; background: #b02070; box-shadow: inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 #6a0f42, inset var(--px) var(--px) 0 #f85898; }
 #share:hover:not(:disabled) { background: #c92a82; }
 #link { font-size: 12px; }
@@ -187,6 +202,23 @@ footer a { padding: 4px 6px; background: var(--night); color: var(--ink); }
   #sheet { height: 66px; }
   .actions { flex-wrap: nowrap; gap: 4px; }
   .actions button { flex: 1 1 auto; padding: 12px 5px; font-size: 9px; }
-  #share { margin-left: 0; }
+  #game { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 10px; font-size: 10px; }
+#climb[aria-expanded="true"] { background: #0f7a45; box-shadow: inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 #07492a, inset var(--px) var(--px) 0 #58d854; }
+#players { flex: 0 0 216px; }
+#hint { flex: 1 1 200px; color: var(--ice); }
+#score { margin-left: auto; color: var(--gold); font-size: 14px; font-weight: 400; }
+/* While climbing, the panel docks to the bottom: only the live music and the game controls stay. */
+.climbing #ideas, .climbing #settings, .climbing #status, .climbing #form, .climbing .actions, .climbing #share-box, .climbing footer { display: none; }
+.climbing #panel { width: min(960px, calc(100vw - 24px)); padding: 10px 14px; }
+.climbing #sheet { height: 44px; margin-top: 0; }
+.climbing #ticker { margin-top: 2px; }
+.climbing #game { margin-top: 6px; }
+.climbing #players { flex: 0 0 216px; }
+body.climbing { touch-action: manipulation; user-select: none; }
+#prompt, #link { user-select: text; }
+
+#share { margin-left: 0; }
   #copy { min-width: 90px; }
+  #hint { flex-basis: 100%; order: 1; }
+  .climbing header { min-height: 0; }
 }

@@ -23,7 +23,7 @@ def run_node(folder: Path, script: str, *arguments):
     file = folder / "check.mjs"
     imports = "".join(
         f'import * as {name} from "{(DOCS / name).as_uri()}.js";\n'
-        for name in ("engine", "prompt", "ideas")
+        for name in ("engine", "prompt", "ideas", "game")
     )
     file.write_text('import fs from "node:fs";\n' + imports + script, encoding="utf-8")
     result = subprocess.run(
@@ -172,6 +172,34 @@ def test_invented_ideas_are_understood_and_keep_their_mood(tmp_path):
     console.log(JSON.stringify([...new Set(problems)]));
     """
     assert run_node(tmp_path, script, DOCS / "words.json") == []
+
+
+def test_climb_along_rewards_jumping_on_the_beat(tmp_path):
+    script = """
+    const notes = Array.from({ length: 16 }, (_, i) => ({ voice: 0, start: i * 2, pitch: 60 + i }));
+    const play = (press) => {
+      const g = new game.Game({ players: 1, energy: "busy", barSeconds: 2, notesAt: () => notes });
+      const times = [0, 1, 2].flatMap((f) => g.crystals(f).map((c) => (f + c.at) * 2));
+      const presses = times.map(press).filter((t) => t !== null);
+      for (let now = 0; now < 6; now += 1 / 60) {
+        while (presses.length && presses[0] <= now) g.jump(0, presses.shift() / 2, now);
+        g.update(now / 2, now);
+      }
+      return [g.caught[0], g.total];
+    };
+    const crystals = game.pickCrystals(notes, 2, "busy");
+    const gaps = crystals.slice(1).map((c, i) => (c.at - crystals[i].at) * 2);
+    console.log(JSON.stringify({
+      gap: Math.min(...gaps), last: crystals.at(-1).at,
+      good: play((t) => t - 0.15), late: play((t) => t + 0.06), early: play((t) => t - 0.5), idle: play(() => null),
+    }));
+    """
+    result = run_node(tmp_path, script)
+    assert result["gap"] >= 0.8 and result["last"] <= 0.75
+    for timing in ("good", "late"):
+        caught, total = result[timing]
+        assert caught == total >= 5
+    assert result["early"][0] == 0 and result["idle"][0] == 0
 
 
 def test_not_fast_is_slower_than_fast(tmp_path):

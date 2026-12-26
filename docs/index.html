@@ -8,8 +8,8 @@
   <meta name="theme-color" content="#05051c">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%231b2f7d' d='M0 0h8v8H0z'/><path fill='%237fd4ff' d='M3 2h2v1h1v2h1v2H1V5h1V3h1z'/><path fill='%23fff' d='M3 2h2v1h1v1H5v1H4V4H2V3h1z'/></svg>">
   <link rel="preload" href="font.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=4">
-  <script type="module" src="app.js?v=4"></script>
+  <link rel="stylesheet" href="style.css?v=5">
+  <script type="module" src="app.js?v=5"></script>
 </head>
 <body>
   <canvas id="scene" aria-hidden="true"></canvas>
@@ -42,6 +42,15 @@
         <button id="stop" type="button">Stop</button>
         <button id="save" type="button" disabled>Save WAV</button>
         <button id="share" type="button" aria-expanded="false" aria-controls="share-box">Share song</button>
+      </div>
+      <div id="game">
+        <button id="climb" type="button" aria-expanded="false" aria-controls="players">Climb along</button>
+        <div id="players" class="segments" role="radiogroup" aria-label="Players" hidden>
+          <label><input type="radio" name="players" value="1" checked><span>1 player</span></label>
+          <label><input type="radio" name="players" value="2"><span>2 players</span></label>
+        </div>
+        <span id="hint"></span>
+        <strong id="score" hidden></strong>
       </div>
       <div id="share-box" class="row" hidden>
         <input id="link" type="text" readonly aria-label="Link that replays exactly this song">

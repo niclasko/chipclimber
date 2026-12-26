@@ -1,20 +1,21 @@
-import { Controls, VALID } from "./controls.js?v=4";
-import { bpmToTempo, interpret } from "./prompt.js?v=4";
-import { FAVOURITES, inventSeveral } from "./ideas.js?v=4";
-import { randomFrom } from "./engine.js?v=4";
-import { Scene } from "./scene.js?v=4";
-import { Sheet } from "./sheet.js?v=4";
-import { toWav } from "./synth.js?v=4";
+import { Controls, VALID } from "./controls.js?v=5";
+import { bpmToTempo, interpret } from "./prompt.js?v=5";
+import { FAVOURITES, inventSeveral } from "./ideas.js?v=5";
+import { Game } from "./game.js?v=5";
+import { randomFrom } from "./engine.js?v=5";
+import { Scene } from "./scene.js?v=5";
+import { Sheet } from "./sheet.js?v=5";
+import { toWav } from "./synth.js?v=5";
 
 const $ = (id) => document.getElementById(id);
 const BARS = 16;
 const CHRISTMAS = "Christmas 1986";
 
 const scene = new Scene($("scene"));
-const worker = new Worker("worker.js?v=4", { type: "module" });
+const worker = new Worker("worker.js?v=5", { type: "module" });
 
 let games = {}, learned = {}, isReady = false;
-const wordsLoaded = fetch("words.json?v=4").then((r) => (r.ok ? r.json() : {})).then((table) => (learned = table), () => {}); // optional
+const wordsLoaded = fetch("words.json?v=5").then((r) => (r.ok ? r.json() : {})).then((table) => (learned = table), () => {}); // optional
 let audio = null, output = null;
 let song = null; // the song being composed or played
 let requests = 0;
@@ -122,6 +123,11 @@ function play() {
     bars: [], notes: [], times: [], next: 0, loops: 0, finished: false, began: performance.now(),
   };
   sheet.clear(BARS);
+  scene.game = null;
+  if (players) {
+    setPlayers(players);
+    document.activeElement?.blur(); // Space should jump, not press Play again
+  }
   $("player").hidden = false;
   $("save").disabled = true;
   $("link").value = linkTo(song);
@@ -203,16 +209,102 @@ function schedule() {
 }
 setInterval(schedule, 250); // keeps playing when the tab is in the background
 
+// The bar being heard right now, and how far into it we are.
+function heardNow() {
+  if (!song || song.stopped || !song.times.length) return null;
+  const now = audio.currentTime - (audio.outputLatency || 0);
+  const bar = song.times.find((b) => now < b.end) ?? song.times.at(-1);
+  const within = Math.min(0.999, Math.max(0, (now - bar.start) / (bar.end - bar.start)));
+  return { now, bar, within, position: bar.floor + within };
+}
+
+let players = 0; // 0 means just listening
+function setUpGame() {
+  const { notes, controls } = song;
+  const barSeconds = song.bars[0].length / audio.sampleRate;
+  scene.game = song.game = new Game({
+    players, energy: controls.energy, barSeconds,
+    notesAt: (floor) => notes[song.finished ? floor % song.bars.length : floor],
+  });
+}
+
+function setPlayers(count) {
+  players = count;
+  scene.game = null;
+  if (song) song.game = null;
+  $("climb").setAttribute("aria-expanded", count > 0);
+  $("climb").textContent = count ? "Back to the music" : "Climb along";
+  $("players").hidden = $("score").hidden = !count;
+  $("score").textContent = "Get ready";
+  document.body.classList.toggle("climbing", count > 0);
+  measure();
+  $("hint").textContent = !count ? "" : count === 1
+    ? "Jump for the crystals: Space, or tap the mountain."
+    : "Player 1: A, or tap left. Player 2: L, or tap right.";
+}
+
+function jump(player) {
+  const heard = heardNow();
+  if (!song?.game || !heard || player >= players) return;
+  if (song.game.jump(player, heard.position, heard.now)) caught(player, null, heard.position);
+}
+
+function caught(player, crystal, position) {
+  scene.sparkle(player, position);
+  if (crystal) ping(crystal.pitch + 12);
+}
+
+// A quiet echo of the caught note, so it always fits the song.
+function ping(pitch) {
+  const source = audio.createOscillator(), gain = audio.createGain();
+  source.type = "square";
+  source.frequency.value = 440 * 2 ** ((pitch - 69) / 12);
+  gain.gain.setValueAtTime(0.05, audio.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.12);
+  source.connect(gain).connect(output);
+  source.start();
+  source.stop(audio.currentTime + 0.12);
+}
+
+$("climb").onclick = () => {
+  setPlayers(players ? 0 : Number(document.querySelector("[name=players]:checked").value));
+  $("climb").blur(); // otherwise Space would press the button instead of jumping
+};
+for (const radio of document.querySelectorAll("[name=players]")) {
+  radio.onchange = () => {
+    setPlayers(Number(radio.value));
+    radio.blur();
+  };
+}
+addEventListener("keydown", (event) => {
+  if (!players || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (document.activeElement !== document.body) return; // typing or using a control
+  const player = { Space: 0, KeyA: 0, KeyL: 1 }[event.code];
+  if (player === undefined) return;
+  event.preventDefault();
+  jump(player);
+});
+addEventListener("pointerdown", (event) => {
+  if (!players || event.target.closest("#panel, footer")) return;
+  jump(players === 2 && event.clientX > innerWidth / 2 ? 1 : 0);
+});
+
 let previous = performance.now(), shownLoop = 0;
 function frame(now) {
   const delta = Math.min(0.1, (now - previous) / 1000);
   previous = now;
   let climb = null, spot = null;
-  if (song && !song.stopped && song.times.length) {
-    const time = audio.currentTime - (audio.outputLatency || 0);
-    const bar = song.times.find((b) => time < b.end) ?? song.times.at(-1);
-    const within = Math.min(0.999, Math.max(0, (time - bar.start) / (bar.end - bar.start)));
-    climb = bar.floor + within;
+  const heard = heardNow();
+  if (heard) {
+    const { bar, within } = heard;
+    climb = heard.position;
+    if (players && !song.game) setUpGame();
+    const game = song.game;
+    if (game) {
+      scene.now = heard.now;
+      for (const [crystal, player] of game.update(climb, heard.now)) caught(player, crystal, climb);
+      if (game.total && $("score").textContent !== game.score()) $("score").textContent = game.score();
+    }
     spot = bar.index + within;
     const notes = song.notes[bar.index];
     while (bar.hits < notes.length && notes[bar.hits].start / 32 <= within) {
@@ -223,7 +315,8 @@ function frame(now) {
       shownLoop = bar.loop;
       if (bar.loop > 0) {
         scene.celebrate();
-        $("banner").textContent = `Summit! Loop ${bar.loop + 1}`;
+        $("banner").textContent = song.game?.total ? `Summit! ${song.game.score()}` : `Summit! Loop ${bar.loop + 1}`;
+        song.game?.reset();
         $("banner").hidden = false;
         setTimeout(() => ($("banner").hidden = true), 2600);
       }
@@ -264,6 +357,7 @@ $("again").onclick = () => {
 };
 $("stop").onclick = () => {
   stop();
+  setPlayers(0);
   $("player").hidden = true;
   showLink(false);
   refresh();
