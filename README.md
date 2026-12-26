@@ -24,7 +24,8 @@ chipclimber generate --scene boss --mode minor --energy frantic --bpm 160
 | `chipclimber evaluate` | Scores the model on unseen games and checks for copied melodies |
 | `chipclimber export` | Writes the browser model to `docs/model.bin` |
 | `chipclimber words` | Relearns the word table in `docs/words.json` (needs `pip install model2vec`) |
-| `chipclimber serve` | Runs the web app at http://localhost:8000 |
+| `chipclimber collection` | Rebuilds the song list in `docs/collection.json` (titles and measurements, no music) |
+| `chipclimber serve` | Runs the web app at http://localhost:8000. Its collection page can also play the original songs, from your own copy of the dataset |
 
 Add `--help` to any command for its options. NVIDIA, AMD (ROCm), Apple and CPU are detected automatically.
 

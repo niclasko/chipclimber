@@ -1,12 +1,14 @@
-"""Command line: chipclimber prepare | train | generate | evaluate | export | words | serve."""
+"""Command line: chipclimber prepare | train | generate | evaluate | export | words | collection | serve."""
 
 from __future__ import annotations
 
 import argparse
 import functools
 import http.server
+import json
 import random
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from . import tokenizer as tk
 
@@ -14,6 +16,29 @@ CHECKPOINT = Path("runs/chipclimber/best.pt")
 
 
 class _Handler(http.server.SimpleHTTPRequestHandler):
+    data = Path("data")
+
+    def do_GET(self):
+        """Adds the original songs under /local/. Only this computer can reach the server."""
+        url = urlsplit(self.path)
+        if not url.path.startswith("/local/"):
+            return super().do_GET()
+        from .collection import original
+
+        found = None
+        if url.path == "/local/ping" and (self.data / "nesmdb_midi").exists():
+            found = True
+        elif url.path == "/local/song":
+            found = original(self.data, parse_qs(url.query).get("name", [""])[0])
+        if found is None:
+            return self.send_error(404)
+        body = json.dumps(found).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")  # always show the latest edit
         super().end_headers()
@@ -77,6 +102,8 @@ def main() -> None:
     p.add_argument("--out", type=Path, default=Path("docs/model.bin"))
 
     command("words", "learn which words suit which music, for the web app")
+
+    command("collection", "describe the training songs, for the web app")
 
     p = command("serve", "run the web app locally")
     p.add_argument("--port", type=int, default=8000)
@@ -145,7 +172,13 @@ def main() -> None:
         from .words import learn_words
 
         print(f"docs/words.json: {learn_words(args.data, Path('docs/words.json'))} words")
+    elif args.command == "collection":
+        from .collection import write_collection
+
+        games, songs = write_collection(args.data, Path("docs/collection.json"))
+        print(f"docs/collection.json: {songs} songs from {games} games")
     elif args.command == "serve":
+        _Handler.data = args.data
         handler = functools.partial(_Handler, directory="docs")
         print(f"Open http://localhost:{args.port} (Ctrl+C to stop)")
         http.server.ThreadingHTTPServer(("127.0.0.1", args.port), handler).serve_forever()

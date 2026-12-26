@@ -8,8 +8,8 @@
   <meta name="theme-color" content="#05051c">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%231b2f7d' d='M0 0h8v8H0z'/><path fill='%237fd4ff' d='M3 2h2v1h1v2h1v2H1V5h1V3h1z'/><path fill='%23fff' d='M3 2h2v1h1v1H5v1H4V4H2V3h1z'/></svg>">
   <link rel="preload" href="font.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=5">
-  <script type="module" src="app.js?v=5"></script>
+  <link rel="stylesheet" href="style.css?v=6">
+  <script type="module" src="app.js?v=6"></script>
 </head>
 <body>
   <canvas id="scene" aria-hidden="true"></canvas>
@@ -61,6 +61,23 @@
 
   <footer>
     <p><a href="how.html#story">For my brother Martin and our dad Bobbo. Christmas 1986.</a></p>
-    <a href="how.html">How it works</a> <a href="https://github.com/niclasko/chipclimber">Code</a></footer>
+    <a href="how.html">How it works</a> <a href="collection.html">Collection</a> <a href="https://github.com/niclasko/chipclimber">Code</a> <button id="about-open" type="button">About</button></footer>
+
+  <dialog id="about" aria-labelledby="about-title">
+    <h2 id="about-title">Player select</h2>
+    <div class="card">
+      <canvas id="portrait" width="16" height="16" role="img" aria-label="A small climber with a green hat"></canvas>
+      <dl>
+        <dt>Name</dt><dd>Niclas Kjäll-Ohlsson</dd>
+        <dt>Player</dt><dd>2</dd>
+        <dt>From</dt><dd>South Sweden</dd>
+        <dt>Playing since</dt><dd>Christmas 1986</dd>
+        <dt>First game</dt><dd>Ice Climber, or close to it</dd>
+      </dl>
+    </div>
+    <p>I made Chipclimber for fun, with GitHub Copilot as my co-op partner. Player 1 is my brother Martin.</p>
+    <p class="links"><a href="how.html#story">The story</a> <a href="https://github.com/niclasko">GitHub</a> <a href="https://huggingface.co/niclasko">Hugging Face</a></p>
+    <p class="back"><button id="about-close" type="button" autofocus>Back</button></p>
+  </dialog>
 </body>
 </html>

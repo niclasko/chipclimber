@@ -1,21 +1,21 @@
-import { Controls, VALID } from "./controls.js?v=5";
-import { bpmToTempo, interpret } from "./prompt.js?v=5";
-import { FAVOURITES, inventSeveral } from "./ideas.js?v=5";
-import { Game } from "./game.js?v=5";
-import { randomFrom } from "./engine.js?v=5";
-import { Scene } from "./scene.js?v=5";
-import { Sheet } from "./sheet.js?v=5";
-import { toWav } from "./synth.js?v=5";
+import { Controls, VALID } from "./controls.js?v=6";
+import { bpmToTempo, interpret } from "./prompt.js?v=6";
+import { FAVOURITES, inventSeveral } from "./ideas.js?v=6";
+import { Game } from "./game.js?v=6";
+import { randomFrom } from "./engine.js?v=6";
+import { CLIMBERS, SHARED, STAND, Scene } from "./scene.js?v=6";
+import { Sheet } from "./sheet.js?v=6";
+import { toWav } from "./synth.js?v=6";
 
 const $ = (id) => document.getElementById(id);
 const BARS = 16;
 const CHRISTMAS = "Christmas 1986";
 
 const scene = new Scene($("scene"));
-const worker = new Worker("worker.js?v=5", { type: "module" });
+const worker = new Worker("worker.js?v=6", { type: "module" });
 
 let games = {}, learned = {}, isReady = false;
-const wordsLoaded = fetch("words.json?v=5").then((r) => (r.ok ? r.json() : {})).then((table) => (learned = table), () => {}); // optional
+const wordsLoaded = fetch("words.json?v=6").then((r) => (r.ok ? r.json() : {})).then((table) => (learned = table), () => {}); // optional
 let audio = null, output = null;
 let song = null; // the song being composed or played
 let requests = 0;
@@ -403,16 +403,31 @@ $("save").onclick = () => {
 function openSharedLink() {
   const query = new URLSearchParams(location.hash.slice(1));
   if (location.hash === "#christmas") $("prompt").value = CHRISTMAS;
-  if (query.has("seed")) {
-    $("prompt").value = (query.get("q") ?? "").slice(0, 160);
-    next.seed = Number(query.get("seed")) >>> 0;
-    if (query.get("v") !== VERSION) next.sampling = FIRST_SAMPLING;
+  if (query.has("seed") || query.has("like")) {
+    $("prompt").value = (query.get("q") ?? query.get("like") ?? "").slice(0, 160);
+    if (query.has("seed")) {
+      next.seed = Number(query.get("seed")) >>> 0;
+      if (query.get("v") !== VERSION) next.sampling = FIRST_SAMPLING;
+    }
     for (const [name, allowed] of Object.entries(VALID)) {
       if (allowed.includes(query.get(name))) next.byHand[name] = query.get(name);
     }
   }
   refresh();
   if (query.has("seed")) status("Someone sent you a song. Press Play to hear it.");
+  else if (query.has("like")) status("Settings borrowed from that song. Press Play for a new one.");
   else if (location.hash === "#christmas") status("Press Play. Player 2 is ready.");
 }
 refresh();
+
+// The About box: Player 2 on a character card.
+const portrait = $("portrait").getContext("2d");
+STAND.forEach((row, y) => [...row].forEach((key, x) => {
+  if (key === ".") return;
+  portrait.fillStyle = { ...SHARED, ...CLIMBERS[1] }[key];
+  portrait.fillRect(x + 2, y + 2, 1, 1);
+}));
+$("about-open").onclick = () => $("about").showModal();
+$("about-close").onclick = () => $("about").close();
+$("about").onkeydown = (event) => event.key === "Escape" && $("about").close();
+$("about").onclick = (event) => event.target === $("about") && $("about").close(); // a click outside the box

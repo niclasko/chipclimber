@@ -189,6 +189,27 @@ footer p { margin: 0 0 8px; }
 footer p a { color: var(--gold); }
 footer a { padding: 4px 6px; background: var(--night); color: var(--ink); }
 
+#about-open { padding: 4px 6px; background: var(--night); box-shadow: none; font-size: 10px; text-decoration: underline; }
+#about {
+  width: min(560px, calc(100vw - 32px));
+  padding: 22px;
+  border: var(--px) solid var(--ink);
+  outline: var(--px) solid var(--night);
+  background: var(--night);
+  color: var(--ink);
+  font-size: 11px;
+}
+#about::backdrop { background: rgb(5 5 28 / 75%); }
+#about h2 { margin: 0 0 18px; font-size: 16px; font-weight: 400; text-align: center; color: var(--gold); }
+.card { display: flex; gap: 20px; align-items: center; }
+#portrait { position: static; z-index: 0; flex: none; width: 128px; height: 128px; background: #1b2f7d; border: var(--px) solid var(--ice); }
+#about dl { display: grid; grid-template-columns: auto; gap: 0; margin: 0; }
+#about dt { color: var(--ice); font-size: 8px; }
+#about dd { margin: 0 0 6px; }
+#about .links { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+#about .links a { color: var(--gold); }
+#about .back { margin-bottom: 0; text-align: center; }
+
 @media (max-width: 560px) {
   header { min-height: 220px; } /* room for the climbers above the panel */
   #panel { display: flex; flex-direction: column; padding: 14px; }
@@ -219,6 +240,9 @@ body.climbing { touch-action: manipulation; user-select: none; }
 
 #share { margin-left: 0; }
   #copy { min-width: 90px; }
+  #about { padding: 16px; }
+  #portrait { width: 80px; height: 80px; }
+  .card { gap: 14px; }
   #hint { flex-basis: 100%; order: 1; }
   .climbing header { min-height: 0; }
 }

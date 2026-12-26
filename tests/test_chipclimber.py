@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import numpy as np
 import pytest
 import torch
@@ -126,6 +129,15 @@ def test_key_and_traits_of_a_simple_tune():
         "color": "plain",
         "motion": "smooth",
     }
+
+
+def test_published_collection_holds_no_music():
+    path = Path(__file__).parent.parent / "docs" / "collection.json"
+    collection = json.loads(path.read_text(encoding="utf-8"))
+    rows = [row for tracks in collection["games"].values() for row in tracks]
+    assert len(rows) > 4000
+    assert all(len(row) == 3 + len(collection["fields"]) for row in rows)
+    assert all(isinstance(cell, (str, int)) for row in rows for cell in row)
 
 
 def test_untrained_model_still_writes_valid_songs(model):

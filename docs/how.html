@@ -7,9 +7,9 @@
   <meta name="description" content="How a 7.6M parameter transformer learns to write NES-style chiptunes, with everything needed to reproduce it.">
   <meta name="theme-color" content="#05051c">
   <link rel="preload" href="font.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="how.css?v=5">
-  <script type="module" src="how.js?v=5"></script>
-  <script type="module" src="room.js?v=5"></script>
+  <link rel="stylesheet" href="how.css?v=6">
+  <script type="module" src="how.js?v=6"></script>
+  <script type="module" src="room.js?v=6"></script>
 </head>
 <body>
   <nav><a href="./">Play</a> <a href="https://github.com/niclasko/chipclimber">Code</a> <a href="https://huggingface.co/niclasko/chipclimber">Model</a></nav>
@@ -47,7 +47,7 @@
       <p>An NES makes most of its music live, from four simple sound generators. The shape of a wave gives a voice its character. How often the shape repeats each second gives the pitch.</p>
       <div id="waves" role="img" aria-label="Waveforms of pulse 1, pulse 2, triangle and noise"></div>
       <p>The two pulses usually carry melody and harmony, the triangle plays bass, and the noise plays drums. So a song is just a list of notes: which voice, which pitch, when, and for how long. That is small enough for a small model to learn.</p>
-      <p>Our songs come from <a href="https://github.com/chrisdonahue/nesmdb">NES-MDB</a>, a collection of 5,278 tracks from 397 games.</p>
+      <p>Our songs come from <a href="https://github.com/chrisdonahue/nesmdb">NES-MDB</a>, a collection of 5,278 tracks from 397 games. You can <a href="collection.html">browse them here</a>.</p>
     </section>
 
     <section>

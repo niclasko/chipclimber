@@ -1,12 +1,12 @@
 // Loads the model once, then composes and renders songs bar by bar off the main thread.
-import { parseModel, Transformer, compose } from "./engine.js?v=5";
-import { Synth } from "./synth.js?v=5";
+import { parseModel, Transformer, compose } from "./engine.js?v=6";
+import { Synth } from "./synth.js?v=6";
 
 let model, transformer;
 let current = 0;
 
 async function load() {
-  const response = await fetch("model.bin?v=5");
+  const response = await fetch("model.bin?v=6");
   if (!response.ok) throw new Error(`model.bin returned HTTP ${response.status}`);
   const total = Number(response.headers.get("content-length")) || 0;
   const reader = response.body.getReader();

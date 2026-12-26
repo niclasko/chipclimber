@@ -89,6 +89,20 @@ figcaption { margin-top: 10px; font-size: 14px; color: #b9c4f0; }
 .button { display: inline-block; padding: 12px 16px; font: 12px/1.6 var(--pixel); color: #fff; background: #b84300; text-decoration: none; box-shadow: inset -3px -3px 0 #6e2300, inset 3px 3px 0 #fca044; }
 .button:hover { color: #fff; background: #cf5208; }
 
+.find { display: block; margin: 32px 0 10px; font: 12px/1.6 var(--pixel); }
+#search { width: 100%; padding: 13px 12px; border: 0; border-radius: 0; background: #14205a; color: #fff; font: 16px var(--pixel); }
+#search::placeholder { color: #a9b7ea; opacity: 1; }
+#found { margin: 12px 0; color: var(--gold); font-size: 14px; }
+details.album { margin: 8px 0; }
+details.album summary { font: 12px/2 var(--pixel); }
+details.album summary span { color: #a9b7ea; }
+details.album ul { margin: 8px 0 0; padding: 0; list-style: none; }
+details.album li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 8px 0; border-top: 3px dotted #24357f; font-size: 14px; }
+.title { flex: 1 1 150px; color: #fff; }
+.facts { flex: 1 1 190px; color: #b9c4f0; }
+#now button, details.album button { padding: 8px 10px; border: 0; background: #1b2f7d; color: #fff; font: 10px var(--pixel); cursor: pointer; box-shadow: inset -3px -3px 0 #0c1445, inset 3px 3px 0 #4d6fd8; }
+#now { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; background: var(--gold); color: #1a1020; font: 11px/1.6 var(--pixel); }
+
 .game h1 { margin: 24px 0; font-size: clamp(18px, 4.4vw, 30px); }
 .game canvas { display: block; width: 100%; image-rendering: pixelated; border: 6px solid #fcfcfc; }
 .game #caption { min-height: 5em; margin: 20px 0 12px; }
