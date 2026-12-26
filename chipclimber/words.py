@@ -60,7 +60,7 @@ def learn_words(root: Path, target: Path) -> int:
     controls = [c for _, c in songs]
     named = [i for i, c in enumerate(controls) if c["scene"] != "any"]
     scene = fit(x[named], [SCENES.index(controls[i]["scene"]) for i in named], len(SCENES), True)
-    mode = fit(x, [int(c["mode"] == "major") for c in controls], 2)
+    mode = fit(x, [int(c["key"].endswith("major")) for c in controls], 2)
     energy = fit(x, [tk.ENERGIES.index(c["energy"]) for c in controls], len(tk.ENERGIES))
 
     words = [

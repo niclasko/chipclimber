@@ -59,8 +59,10 @@ def prepare(root: Path) -> dict[str, int]:
                 seen.add(body)
                 songs.append(np.array(tokens[:MAX_SONG_TOKENS], dtype=np.int16))
                 if split == "train":
-                    for token in tokens[2 : tk.PREFIX_LENGTH]:
+                    for token in tokens[1 : tk.PREFIX_LENGTH]:
                         key, _, value = tk.VOCAB[token].partition("_")
+                        if key == "key":
+                            key, value = "mode", value.split("_")[1]
                         games[tk.split_title(name)[0]][key][value] += 1
             arrays[f"{split}_tokens"] = np.concatenate(songs)
             arrays[f"{split}_lengths"] = np.array([len(s) for s in songs], dtype=np.int32)
@@ -124,12 +126,30 @@ class Batches:
         shift = self.rng.integers(low, high + 1)
         for mask in masks:
             song[mask] += shift
-        slowest = tk.ID["tempo_0"]
-        tempo = song[3] + self.rng.integers(-1, 2)
-        song[3] = np.clip(tempo, slowest, slowest + tk.TEMPOS - 1)
-        if self.rng.random() < 0.15:
-            song[1] = tk.ID["scene_any"]
+        self._relabel(song, shift)
         return song
+
+    def _relabel(self, song: np.ndarray, shift: int) -> None:
+        """Keep key and register true after a transposition, and hide some labels at random."""
+        at = {name: i for i, name in enumerate(tk.CONTROLS, start=1)}
+        first = tk.ID["key_0_major"]
+        mode, tonic = divmod(int(song[at["key"]]) - first, 12)
+        song[at["key"]] = first + 12 * mode + (tonic + shift) % 12
+        pitches = []
+        for voice in ("p1", "p2"):
+            low, high = self.ranges[voice]
+            own = song[(song >= low) & (song <= high)]
+            pitches.append(own - low + tk.PITCH_RANGE[voice][0])
+        pitches = np.concatenate(pitches)
+        if len(pitches):
+            name = tk.bucket(pitches.mean(), *tk.TRAITS["register"])
+            song[at["register"]] = tk.ID[f"register_{name}"]
+        slowest = tk.ID["tempo_0"]
+        tempo = song[at["tempo"]] + self.rng.integers(-1, 2)
+        song[at["tempo"]] = np.clip(tempo, slowest, slowest + tk.TEMPOS - 1)
+        for name in ("scene", "key", "energy", *tk.TRAITS):
+            if self.rng.random() < 0.12:
+                song[at[name]] = tk.ID[f"{name}_any"]
 
     def __next__(self) -> np.ndarray:
         rows = np.empty((self.batch, self.context + 1), dtype=np.int64)

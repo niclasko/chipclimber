@@ -7,7 +7,18 @@ from chipclimber import tokenizer as tk
 from chipclimber.generate import Grammar, generate
 from chipclimber.model import ChipClimber, ModelConfig
 
-CONTROLS = {"scene": "boss", "mode": "minor", "tempo": "5", "energy": "busy", "length": "long"}
+CONTROLS = {
+    "scene": "boss",
+    "key": "9_minor",
+    "tempo": "5",
+    "energy": "busy",
+    "length": "long",
+    "register": "low",
+    "drums": "some",
+    "touch": "short",
+    "color": "plain",
+    "motion": "jumpy",
+}
 
 
 @pytest.fixture(scope="module")
@@ -37,7 +48,7 @@ def test_future_tokens_cannot_change_earlier_predictions(model):
 
 def test_cached_decoding_matches_full_forward(model):
     tokens = torch.randint(5, len(tk.VOCAB), (2, 30))
-    cache = [[] for _ in model.blocks]
+    cache = model.new_cache()
     steps = [model(tokens[:, :6], cache)]
     steps += [model(tokens[:, i : i + 1], cache) for i in range(6, 30)]
     torch.testing.assert_close(torch.cat(steps, 1), model(tokens), atol=1e-4, rtol=1e-3)
@@ -86,6 +97,35 @@ def test_transposition_moves_all_melodic_voices_together():
         assert [n.pitch for n in moved if n.voice == "no"] == [13]
         shifts |= deltas
     assert len(shifts) > 3
+
+
+def test_key_label_follows_the_transposition():
+    tokens = np.array(tk.encode(demo_song()), dtype=np.int16)
+    batches = data.Batches([tokens], context=64, batch=1)
+    seen = set()
+    for _ in range(40):
+        moved = tk.decode(list(batches._augment(tokens)))
+        if moved.controls["key"] == "any":
+            continue
+        shift = moved.notes[0].pitch - 60
+        assert moved.controls["key"] == f"{(9 + shift) % 12}_minor"
+        seen.add(shift)
+    assert len(seen) > 3
+
+
+def test_key_and_traits_of_a_simple_tune():
+    scale = [69, 71, 72, 74, 76, 77, 80, 81, 76, 72, 69, 69]  # A harmonic minor
+    notes = [tk.Note("p1", 4 * i, 4 * i + 4, pitch) for i, pitch in enumerate(scale)]
+    key = tk.key_of(notes)
+    assert key == "9_minor"
+    traits = tk.traits_of(notes, key)
+    assert traits == {
+        "register": "high",
+        "drums": "none",
+        "touch": "long",
+        "color": "plain",
+        "motion": "smooth",
+    }
 
 
 def test_untrained_model_still_writes_valid_songs(model):

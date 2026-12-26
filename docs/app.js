@@ -70,12 +70,19 @@ function start({ seed = newSeed(), overrides = {} } = {}) {
     energy: guess.energy,
     tempo: String(bpmToTempo(guess.bpm)),
     length: "long",
+    ...guess.traits,
     ...overrides,
   };
-  play(text, controls, seed, guess.understood);
+  controls.key = `${guess.tonic}_${controls.mode}`;
+  play(text, controls, seed, guess.understood, guess.traits);
 }
 
-function play(text, controls, seed, understood) {
+const DESCRIBE = {
+  register: (v) => `${v} notes`, drums: (v) => (v === "none" ? "no drums" : "heavy drums"),
+  touch: (v) => (v === "short" ? "crisp rhythm" : "long tones"), color: (v) => `${v} harmony`, motion: (v) => `${v} melody`,
+};
+
+function play(text, controls, seed, understood, traits) {
   stop();
   // Browsers only allow sound after a click or key press, which is what brought us here.
   audio ??= new AudioContext();
@@ -101,6 +108,8 @@ function play(text, controls, seed, understood) {
   song.summary = understood.length
     ? `Heard: ${understood.slice(0, 6).join(", ")}`
     : "No mood words found, so this one is a surprise";
+  const plan = Object.entries(traits).map(([name, value]) => DESCRIBE[name](value));
+  song.summary += `. Aiming for ${[controls.mode, ...plan].join(", ")}`;
   status(`${song.summary}. Composing...`);
   worker.postMessage({ type: "compose", id: song.id, controls, seed, bars: BARS, sampleRate: audio.sampleRate });
 }
@@ -216,6 +225,7 @@ const chosen = () => ({
 $("form").onsubmit = (event) => {
   event.preventDefault();
   $("prompt").blur();
+  if (/^\s*rambo\s*$/i.test($("prompt").value)) return location.assign("rambo.html"); // a true story
   start();
 };
 $("again").onclick = () => start({ overrides: chosen() });

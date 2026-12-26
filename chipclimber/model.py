@@ -32,6 +32,23 @@ def rotate(x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor) -> torch.Tenso
     return torch.cat([a * cos - b * sin, a * sin + b * cos], dim=-1).type_as(x)
 
 
+class Cache:
+    """Past keys and values of one layer, in memory reserved once instead of regrown every step."""
+
+    def __init__(self, capacity: int):
+        self.capacity, self.length, self.memory = capacity, 0, None
+
+    def append(self, k: torch.Tensor, v: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        if self.memory is None:
+            batch, heads, _, dim = k.shape
+            self.memory = k.new_empty(2, batch, heads, self.capacity, dim)
+        end = self.length + k.shape[2]
+        self.memory[0, :, :, self.length : end] = k
+        self.memory[1, :, :, self.length : end] = v
+        self.length = end
+        return self.memory[0, :, :, :end], self.memory[1, :, :, :end]
+
+
 class Block(nn.Module):
     def __init__(self, c: ModelConfig):
         super().__init__()
@@ -47,9 +64,7 @@ class Block(nn.Module):
         qkv = self.qkv(self.norm1(x)).view(batch, time, 3, self.heads, -1).permute(2, 0, 3, 1, 4)
         q, k, v = rotate(qkv[0], cos, sin), rotate(qkv[1], cos, sin), qkv[2]
         if cache is not None:
-            if cache:
-                k, v = torch.cat([cache[0], k], dim=2), torch.cat([cache[1], v], dim=2)
-            cache[:] = [k, v]
+            k, v = cache.append(k, v)
         # A single cached step may look at everything before it, so it needs no mask.
         y = F.scaled_dot_product_attention(q, k, v, is_causal=time > 1)
         y = self.out(y.transpose(1, 2).reshape(batch, time, dim))
@@ -74,9 +89,12 @@ class ChipClimber(nn.Module):
                 std = 0.02 / (2 * config.layers) ** 0.5 if residual else 0.02
                 nn.init.normal_(parameter, std=std)
 
-    def forward(self, tokens: torch.Tensor, cache: list[list] | None = None) -> torch.Tensor:
-        """Logits for every position. Pass one empty list per layer as `cache` to decode stepwise."""
-        start = cache[0][0].shape[2] if cache and cache[0] else 0
+    def new_cache(self) -> list[Cache]:
+        return [Cache(self.config.context) for _ in self.blocks]
+
+    def forward(self, tokens: torch.Tensor, cache: list[Cache] | None = None) -> torch.Tensor:
+        """Logits for every position. Pass `new_cache()` as `cache` to decode stepwise."""
+        start = cache[0].length if cache else 0
         assert start == 0 or tokens.shape[1] == 1, "feed one token at a time once the cache is warm"
         window = slice(start, start + tokens.shape[1])
         x = self.embed(tokens)

@@ -32,6 +32,7 @@ def export(checkpoint: Path, target: Path, games: Path | None = None) -> int:
     header = {
         "config": asdict(model.config),
         "vocab": tk.VOCAB,
+        "controls": tk.CONTROLS,
         "steps": [tk.tempo_step(i) for i in range(tk.TEMPOS)],
         "games": json.loads(games.read_text(encoding="utf-8")) if games and games.exists() else {},
         "tensors": tensors,

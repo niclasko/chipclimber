@@ -73,7 +73,7 @@ def generate(
         torch.manual_seed(seed)
     songs = [tk.encode_controls(c) for c in controls]
     grammars = [Grammar(bars) for _ in songs]
-    cache: list[list] = [[] for _ in model.blocks]
+    cache = model.new_cache()
     tokens = torch.tensor(songs, device=device)
     while not all(g.done for g in grammars) and len(songs[0]) < model.config.context:
         logits = model(tokens, cache)[:, -1].float() / max(temperature, 1e-4)
@@ -90,11 +90,30 @@ def generate(
     return [[t for t in song if t != tk.ID["PAD"]] for song in songs]
 
 
+def random_controls(count: int, seed: int = 0) -> list[dict[str, str]]:
+    """Every label drawn independently, so a match cannot be a side effect of another label."""
+    rng = np.random.default_rng(seed)
+    choices = {name: names for name, (_, names) in tk.TRAITS.items()}
+    choices |= {"scene": tk.SCENES[1:], "energy": tk.ENERGIES}
+    choices["key"] = [f"{tonic}_{mode}" for mode in tk.MODES for tonic in range(12)]
+    return [
+        {k: str(rng.choice(v)) for k, v in choices.items()} | {"tempo": "8", "length": "long"}
+        for _ in range(count)
+    ]
+
+
 def adherence(controls: list[dict[str, str]], songs: list[list[int]]) -> dict[str, float]:
-    """Do generated songs have the key and density that was asked for?"""
+    """How often does a generated song have what was asked for?"""
     decoded = [tk.decode(song) for song in songs]
-    right = [tk.mode_of(s.notes) == c["mode"] for s, c in zip(decoded, controls)]
-    report = {"mode_correct": float(np.mean(right))}
+    report: dict[str, float] = {}
+    keys = [tk.key_of(s.notes) for s in decoded]
+    report["key_correct (chance 0.04)"] = np.mean([k == c["key"] for k, c in zip(keys, controls)])
+    modes = [k.split("_")[1] == c["key"].split("_")[1] for k, c in zip(keys, controls)]
+    report["mode_correct (chance 0.50)"] = np.mean(modes)
+    traits = [tk.traits_of(s.notes, k) for s, k in zip(decoded, keys)]
+    for name in tk.TRAITS:
+        right = [t[name] == c[name] for t, c in zip(traits, controls)]
+        report[f"{name}_correct (chance 0.33)"] = np.mean(right)
     for energy in tk.ENERGIES:
         rates = [
             len(s.notes) / (max(n.end for n in s.notes) * s.step / 120)

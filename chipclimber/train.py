@@ -7,6 +7,7 @@ import math
 import time
 from pathlib import Path
 
+import numpy as np
 import torch
 import torch.nn.functional as F
 
@@ -50,10 +51,12 @@ def train(
     lr: float = 1e-3,
     device: str = "auto",
     seed: int = 0,
+    resume: bool = False,
     **size,
 ) -> Path:
     where = pick_device(device)
     torch.manual_seed(seed)
+    on_gpu = where.type == "cuda"
     config = ModelConfig(vocab=len(tk.VOCAB), **size)
     model = ChipClimber(config).to(where)
     parameters = sum(p.numel() for p in model.parameters())
@@ -73,6 +76,15 @@ def train(
     out.mkdir(parents=True, exist_ok=True)
     start = last = time.time()
     step, running, budget = 0, [], minutes * 60
+    snapshot = out / "resume.pt"
+    if resume and snapshot.exists():
+        saved = torch.load(snapshot, map_location=where, weights_only=True)
+        model.load_state_dict(saved["model"])
+        optimizer.load_state_dict(saved["optimizer"])
+        step, best, log = saved["step"], saved["best"], saved["log"]
+        start = time.time() - saved["elapsed"]
+        batches.rng = np.random.default_rng([seed, step])
+        print(f"Resuming at step {step}")
     while True:
         # The schedule follows the clock, so any time budget gets a full warmup and cooldown.
         progress = min(1.0, (time.time() - start) / budget)
@@ -102,6 +114,7 @@ def train(
                 "train": round(mean, 4),
                 "valid": round(score, 4),
                 "tokens_per_second": round(speed),
+                "gpu_gb": round(torch.cuda.max_memory_reserved() / 1e9, 1) if on_gpu else 0,
             }
             log.append(entry)
             marker = ""
@@ -114,6 +127,10 @@ def train(
                 flush=True,
             )
             (out / "log.json").write_text(json.dumps(log, indent=1), encoding="utf-8")
+            state = {"model": model.state_dict(), "optimizer": optimizer.state_dict(), "step": step}
+            state |= {"best": best, "log": log, "elapsed": now - start}
+            torch.save(state, snapshot.with_suffix(".part"))
+            snapshot.with_suffix(".part").replace(snapshot)
             running, last = [], time.time()
         if progress >= 1:
             print(f"Best validation loss {best:.4f}, saved to {checkpoint}")

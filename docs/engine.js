@@ -221,7 +221,7 @@ function sample(logits, grammar, temperature, topP, random) {
 export function* compose(model, transformer, { controls, bars, seed, temperature = 0.95, topP = 0.95 }) {
   const id = (text) => model.vocab.indexOf(text);
   const prefix = [id("BOS")];
-  for (const key of ["scene", "mode", "tempo", "energy", "length"]) prefix.push(id(`${key}_${controls[key]}`));
+  for (const name of model.controls) prefix.push(id(`${name}_${controls[name] ?? "any"}`));
   const grammar = new Grammar(model.vocab, bars);
   const random = randomFrom(seed);
   const sounds = {};

@@ -2,7 +2,7 @@
 
 A song is a short control prefix followed by bars:
 
-    BOS scene mode tempo energy length  BAR pos_0 [timbre] note dur [timbre] note dur pos_4 ...  EOS
+    BOS scene key tempo energy length register drums touch color motion  BAR pos_0 [timbre] note dur [timbre] note dur pos_4 ...  EOS
 
 Time is measured in units of 1/32 bar. Every voice (two pulses, triangle, noise) has its own pitch
 tokens, and a timbre token is only written when that voice changes sound.
@@ -34,6 +34,15 @@ ENERGIES = ("calm", "medium", "busy", "frantic")
 ENERGY_LIMITS = (6.0, 10.0, 15.0)  # notes per second
 LENGTHS = ("jingle", "short", "long")
 LENGTH_LIMITS = (10.0, 30.0)  # seconds
+# Limits and names per trait. The limits split the training songs into roughly equal thirds.
+TRAITS = {
+    "register": ((67.6, 73.3), ("low", "middle", "high")),
+    "drums": ((0.02, 0.315), ("none", "some", "heavy")),
+    "touch": ((1.13, 1.75), ("short", "medium", "long")),
+    "color": ((0.06, 0.145), ("plain", "colorful", "strange")),
+    "motion": ((2.8, 4.05), ("smooth", "mixed", "jumpy")),
+}
+CONTROLS = ("scene", "key", "tempo", "energy", "length", *TRAITS)
 
 # First match wins, so specific scenes come before generic ones.
 SCENE_PATTERNS = (
@@ -56,9 +65,11 @@ SCENE_PATTERNS = (
 def _vocabulary() -> list[str]:
     tokens = ["PAD", "BOS", "CONT", "EOS", "BAR"]
     tokens += [f"scene_{x}" for x in SCENES]
-    tokens += [f"mode_{x}" for x in MODES]
+    tokens += ["key_any"] + [f"key_{tonic}_{mode}" for mode in MODES for tonic in range(12)]
     tokens += [f"tempo_{i}" for i in range(TEMPOS)]
-    tokens += [f"energy_{x}" for x in ENERGIES]
+    tokens += [f"energy_{x}" for x in ("any", *ENERGIES)]
+    for trait, (_, names) in TRAITS.items():
+        tokens += [f"{trait}_{x}" for x in ("any", *names)]
     tokens += [f"length_{x}" for x in LENGTHS]
     tokens += [f"pos_{i}" for i in range(UNITS_PER_BAR)]
     tokens += [f"dur_{d}" for d in DURATIONS]
@@ -71,7 +82,7 @@ def _vocabulary() -> list[str]:
 
 VOCAB = _vocabulary()
 ID = {token: i for i, token in enumerate(VOCAB)}
-PREFIX_LENGTH = 6
+PREFIX_LENGTH = 1 + len(CONTROLS)
 
 
 @dataclass
@@ -222,23 +233,52 @@ def quantize(notes: list[Note], step: float) -> list[Note]:
 
 _MAJOR = (6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88)
 _MINOR = (6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17)
+_SCALES = {"major": (0, 2, 4, 5, 7, 9, 11), "minor": (0, 2, 3, 5, 7, 8, 10, 11)}
 
 
-def mode_of(notes: list[Note]) -> str:
-    """Major or minor, using the Krumhansl key profiles."""
+def key_of(notes: list[Note]) -> str:
+    """Tonic (0 is C) and mode such as '9_minor', using the Krumhansl key profiles."""
+    import numpy as np
+
+    weights = _pitch_weights(notes)
+    if weights.std() == 0:
+        return "0_major"
+    fits = {
+        f"{tonic}_{mode}": np.corrcoef(weights, np.roll(profile, tonic))[0, 1]
+        for mode, profile in (("major", _MAJOR), ("minor", _MINOR))
+        for tonic in range(12)
+    }
+    return max(fits, key=fits.get)
+
+
+def _pitch_weights(notes: list[Note]):
     import numpy as np
 
     weights = np.zeros(12)
     for note in notes:
         if note.voice != "no":
             weights[note.pitch % 12] += min(8, note.end - note.start)
-    if weights.std() == 0:
-        return "major"
-    fit = {
-        mode: max(np.corrcoef(weights, np.roll(profile, key))[0, 1] for key in range(12))
-        for mode, profile in (("major", _MAJOR), ("minor", _MINOR))
+    return weights
+
+
+def traits_of(notes: list[Note], key: str) -> dict[str, str]:
+    """Describe how the music sounds, using only what can be measured in the notes."""
+    import numpy as np
+
+    melody = [[n for n in notes if n.voice == voice] for voice in ("p1", "p2")]
+    pulses = melody[0] + melody[1]
+    leaps = [min(12, abs(b.pitch - a.pitch)) for m in melody for a, b in zip(m, m[1:])]
+    weights = _pitch_weights(notes)
+    tonic, mode = key.split("_")
+    inside = sum(weights[(int(tonic) + step) % 12] for step in _SCALES[mode])
+    values = {
+        "register": np.mean([n.pitch for n in pulses]) if pulses else 70,
+        "drums": sum(n.voice == "no" for n in notes) / max(1, len(notes)),
+        "touch": np.mean([math.log2(n.end - n.start) for n in pulses]) if pulses else 1.5,
+        "color": 1 - inside / max(1, weights.sum()),
+        "motion": np.mean(leaps) if leaps else 3,
     }
-    return max(fit, key=fit.get)
+    return {name: bucket(values[name], *TRAITS[name]) for name in TRAITS}
 
 
 def bucket(value: float, limits: tuple[float, ...], names: tuple[str, ...]) -> str:
@@ -256,19 +296,21 @@ def load_song(path: str | Path, min_confidence: float = 0.35) -> Song | None:
     if confidence < min_confidence or melodic < 16 or max(n.end for n in notes) < UNITS_PER_BAR:
         return None
     seconds = max(n.end for n in notes) * step / 2 / 60
+    key = key_of(notes)
     controls = {
         "scene": scene_of(split_title(Path(path).stem)[1]),
-        "mode": mode_of(notes),
+        "key": key,
         "tempo": str(tempo_index(step)),
         "energy": bucket(len(notes) / seconds, ENERGY_LIMITS, ENERGIES),
         "length": bucket(seconds, LENGTH_LIMITS, LENGTHS),
+        **traits_of(notes, key),
     }
     return Song(notes, step, controls)
 
 
 def encode_controls(controls: dict[str, str], start: str = "BOS") -> list[int]:
-    keys = ("scene", "mode", "tempo", "energy", "length")
-    return [ID[start]] + [ID[f"{key}_{controls[key]}"] for key in keys]
+    """Anything not specified becomes "any", which leaves the choice to the model."""
+    return [ID[start]] + [ID[f"{name}_{controls.get(name, 'any')}"] for name in CONTROLS]
 
 
 def encode(song: Song) -> list[int]:
@@ -313,7 +355,7 @@ def decode(tokens: list[int]) -> Song:
             break
         if kind == "BAR":
             bar, position, pending, sound = bar + 1, 0, None, None
-        elif kind in ("scene", "mode", "tempo", "energy", "length"):
+        elif kind in CONTROLS:
             controls[kind] = value
         elif kind == "pos":
             position, pending, sound = int(value), None, None

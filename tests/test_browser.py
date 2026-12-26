@@ -116,6 +116,19 @@ def test_prompts(tmp_path, text, expected):
     assert {key: result[key] for key in expected} == expected
 
 
+def test_words_push_traits_and_leave_the_rest_open(tmp_path):
+    script = """
+    const traits = (text) => prompt.interpret(text, { random: () => 0.5 }).traits;
+    console.log(JSON.stringify(["spooky", "happy", "calm", "not calm", "table"].map(traits)));
+    """
+    spooky, happy, calm, not_calm, table = run_node(tmp_path, script)
+    assert spooky == {"register": "low", "color": "strange"}
+    assert happy == {"touch": "short", "color": "plain", "motion": "jumpy"}
+    assert calm == {"drums": "none", "touch": "long", "motion": "smooth"}
+    assert not_calm == {"drums": "heavy", "touch": "short", "motion": "jumpy"}
+    assert table == {}
+
+
 def test_learned_words_fill_gaps_but_never_overrule_the_list(tmp_path):
     script = """
     const learned = { lighthouse: [7, 0.4, -0.3], boss: [7, 9, 0] };

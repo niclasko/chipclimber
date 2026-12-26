@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import functools
 import http.server
+import random
 from pathlib import Path
 
 from . import tokenizer as tk
@@ -21,7 +22,8 @@ class _Handler(http.server.SimpleHTTPRequestHandler):
 def _controls(args) -> dict[str, str]:
     return {
         "scene": args.scene,
-        "mode": args.mode,
+        "key": f"{random.randrange(12)}_{args.mode}",
+        **{name: getattr(args, name) for name in tk.TRAITS},
         "tempo": str(tk.tempo_index(3600 / (4 * args.bpm))),
         "energy": args.energy,
         "length": "long",
@@ -54,11 +56,14 @@ def main() -> None:
     p.add_argument("--context", type=int, default=1536)
     p.add_argument("--device", default="auto")
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--resume", action="store_true", help="continue an interrupted run")
 
     p = command("generate", "write new songs as MIDI files")
     p.add_argument("--scene", choices=tk.SCENES, default="stage")
     p.add_argument("--mode", choices=tk.MODES, default="minor")
     p.add_argument("--energy", choices=tk.ENERGIES, default="busy")
+    for trait, (_, names) in tk.TRAITS.items():
+        p.add_argument(f"--{trait}", choices=("any", *names), default="any")
     p.add_argument("--bpm", type=float, default=130, help="82 to 164")
     p.add_argument("--bars", type=int, default=16)
     p.add_argument("--count", type=int, default=1)
@@ -97,6 +102,7 @@ def main() -> None:
             args.lr,
             args.device,
             args.seed,
+            args.resume,
             **{name: getattr(args, name) for name in size},
         )
     elif args.command == "generate":
@@ -113,9 +119,7 @@ def main() -> None:
             tk.write_midi(tk.decode(song), path)
             print(path)
     elif args.command == "evaluate":
-        import itertools
-
-        from .generate import adherence, generate, originality
+        from .generate import adherence, generate, originality, random_controls
         from .model import load, pick_device
         from .train import held_out_rows, validate
 
@@ -123,15 +127,12 @@ def main() -> None:
         device = model.embed.weight.device
         for split in ("valid", "test"):
             rows = held_out_rows(args.data, split, model.config.context, device)
-            print(f"{split} loss {validate(model, rows):.4f}")
+            print(f"{split} loss {validate(model, rows):.4f}", flush=True)
         model.eval()
-        grid = itertools.product(tk.SCENES[1:10], tk.MODES, tk.ENERGIES)
-        controls = [
-            {"scene": s, "mode": m, "tempo": "8", "energy": e, "length": "long"} for s, m, e in grid
-        ]
+        controls = random_controls(72)
         songs = generate(model, controls, bars=16, seed=0)
         for name, value in adherence(controls, songs).items():
-            print(f"{name:28s} {value:.2f}")
+            print(f"{name:32s} {value:.2f}", flush=True)
         report = originality(args.data, songs)
         for name, value in report.items():
             print(f"{name:20s} {value:.1%} of phrases also in training data")
