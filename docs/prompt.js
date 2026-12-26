@@ -123,7 +123,7 @@ export function interpret(text, { games = {}, learned = {}, random = Math.random
         understood.push(word);
       }
     }
-    if (effects.size) understood.push(negated ? `not ${word}` : word);
+    if (effects.size) understood.push(negated ? `${["no", "without", "less"].includes(words[i - 1]) ? words[i - 1] : "not"} ${word}` : word);
     for (const effect of effects) {
       const weight = negated ? -0.6 : strong ? 1.6 : 1;
       if (effect.scene && !negated) scenes[effect.scene] = (scenes[effect.scene] ?? 0) + 1;
@@ -157,7 +157,15 @@ export function interpret(text, { games = {}, learned = {}, random = Math.random
     if (pushes[trait]) traits[trait] = pushes[trait] < 0 ? down : up;
   }
 
+  // Which settings the text decided, as opposed to the ones left to chance.
+  const decided = Object.keys(traits);
+  if (scene) decided.push("scene");
+  if (mood || hint || profile) decided.push("mode");
+  if (energy || profile) decided.push("energy");
+  if (asked || speed || profile) decided.push("tempo");
+
   return {
+    decided,
     traits,
     tonic: Math.floor(random() * 12),
     scene: scene || SCENES[Math.floor(random() * 6)],

@@ -38,11 +38,26 @@ onmessage = async ({ data }) => {
   if (!model || data.type !== "compose") return;
   const synth = new Synth(data.sampleRate, model.steps[data.controls.tempo]);
   let index = 0;
-  for (const notes of compose(model, transformer, data)) {
+  // Reports what the model writes as it goes, a few tokens at a time.
+  let tokens = [], written = [], count = 0;
+  const report = () => {
+    postMessage({ type: "tokens", id, tokens, notes: written, count });
+    tokens = [];
+    written = [];
+  };
+  const onToken = (text, grammar, note) => {
+    const bar = grammar.bar - 1;
+    count++;
+    tokens.push({ text, voice: grammar.voice, at: bar + Math.max(0, grammar.position) / 32 });
+    if (note) written.push({ ...note, bar });
+    if (tokens.length >= 5) report();
+  };
+  for (const notes of compose(model, transformer, { ...data, onToken })) {
     const audio = synth.renderBar(notes);
     postMessage({ type: "bar", id, index: index++, notes, audio }, [audio.buffer]);
     await new Promise((resolve) => setTimeout(resolve)); // lets a newer request interrupt this one
     if (id !== current) return;
   }
+  report();
   postMessage({ type: "done", id, bars: index });
 };

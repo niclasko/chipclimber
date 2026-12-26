@@ -67,7 +67,7 @@ def main() -> None:
     p.add_argument("--bpm", type=float, default=130, help="82 to 164")
     p.add_argument("--bars", type=int, default=16)
     p.add_argument("--count", type=int, default=1)
-    p.add_argument("--temperature", type=float, default=0.95)
+    p.add_argument("--temperature", type=float, default=1.1)
     p.add_argument("--seed", type=int)
     p.add_argument("--out", type=Path, default=Path("songs"))
 

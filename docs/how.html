@@ -137,11 +137,11 @@
     <section>
       <h2><span>Stage 6</span> Press play</h2>
       <p>To compose, we give the model the description tokens and let it guess the next token. We add that guess to the song, and repeat.</p>
-      <p>Always taking the likeliest token tends to get stuck in loops, so we draw at random, in proportion to the probabilities. We first drop the unlikely tail, keeping the top options that together cover 95%. A few hard rules block anything unplayable, such as a pitch without a length.</p>
+      <p>Always taking the likeliest token tends to get stuck in loops, so we draw at random, in proportion to the probabilities. We first drop the unlikely tail, keeping the top options that together cover 98%. How boldly to draw matters: our first setting was too careful, and half the songs got stuck repeating a few notes. With the current one it is 8%, against 2% in real songs. A few hard rules block anything unplayable, such as a pitch without a length.</p>
       <p>All of this happens in your browser. To keep the download small, each parameter is rounded to one of 255 levels, so it fits in 8 bits. An 8-bit model for 8-bit music, 7.7 MB in total.</p>
       <details>
         <summary>Exact settings</summary>
-        <p>Scores are divided by a temperature of 0.95 before softmax, which slightly favours likely tokens. Each matrix row w is stored as round(w / a) with a = max|w| / 127. A 983-byte WebAssembly kernel does the matrix math, and a small software sound chip plays the notes.</p>
+        <p>Scores are divided by a temperature of 1.1 before softmax, which gives less likely tokens a slightly better chance. A song counts as stuck when most four-bar stretches after bar 4 use at most three different notes in the two pulses. Each matrix row w is stored as round(w / a) with a = max|w| / 127. A 983-byte WebAssembly kernel does the matrix math, and a small software sound chip plays the notes.</p>
       </details>
     </section>
 
@@ -157,14 +157,14 @@
       <p>We then asked for 120 songs with random labels and measured what came out:</p>
       <table>
         <tr><th>Label</th><td>Song matches (luck)</td></tr>
-        <tr><th>Low, middle or high notes</th><td>78% (33%)</td></tr>
-        <tr><th>Short or long notes</th><td>62% (33%)</td></tr>
-        <tr><th>Amount of drums</th><td>59% (33%)</td></tr>
-        <tr><th>Exact key</th><td>43% (4%)</td></tr>
-        <tr><th>Major or minor</th><td>62% (50%)</td></tr>
-        <tr><th>Calm to frantic</th><td>from 3.9 to 23 notes per second</td></tr>
+        <tr><th>Low, middle or high notes</th><td>69% (33%)</td></tr>
+        <tr><th>Short or long notes</th><td>63% (33%)</td></tr>
+        <tr><th>Amount of drums</th><td>58% (33%)</td></tr>
+        <tr><th>Exact key</th><td>51% (4%)</td></tr>
+        <tr><th>Major or minor</th><td>63% (50%)</td></tr>
+        <tr><th>Calm to frantic</th><td>from 4 to 21 notes per second</td></tr>
       </table>
-      <p>So speed, density and register follow your words well, and mood only loosely. Even real songs keep the same measured key from first half to second only 51% of the time. The scene mostly sets the picture you see. Two more labels, for strange harmony and jumpy melodies, had no effect, so the page does not use them.</p>
+      <p>So speed, density and register follow your words well, and mood only loosely. Even real songs keep the same measured key from first half to second only half the time. The scene mostly sets the picture you see. Two more labels, for strange harmony and jumpy melodies, had little effect, so the page does not use them.</p>
       <p><strong>Does it copy?</strong> We looked for melodies of 8 notes or more that also occur in the training songs, in any key. That was 0.1% of the melody in our songs, against 3% in real songs from games the model never saw.</p>
       <details>
         <summary>Exact settings</summary>

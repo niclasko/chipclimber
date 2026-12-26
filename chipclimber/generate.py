@@ -68,8 +68,8 @@ def generate(
     model: ChipClimber,
     controls: list[dict[str, str]],
     bars: int = 16,
-    temperature: float = 0.95,
-    top_p: float = 0.95,
+    temperature: float = 1.1,
+    top_p: float = 0.98,
     seed: int | None = None,
     guidance: float = 2.5,
 ) -> list[list[int]]:

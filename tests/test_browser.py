@@ -18,14 +18,19 @@ DOCS = Path(__file__).parent.parent / "docs"
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="Node.js is not installed")
 
 
-def run_node(folder: Path, script: str):
+def run_node(folder: Path, script: str, *arguments):
     file = folder / "check.mjs"
     imports = "".join(
-        f'import * as {name} from "{(DOCS / name).as_uri()}.js";\n' for name in ("engine", "prompt")
+        f'import * as {name} from "{(DOCS / name).as_uri()}.js";\n'
+        for name in ("engine", "prompt", "ideas")
     )
     file.write_text('import fs from "node:fs";\n' + imports + script, encoding="utf-8")
     result = subprocess.run(
-        ["node", str(file)], check=False, capture_output=True, text=True, cwd=folder
+        ["node", str(file), *map(str, arguments)],
+        check=False,
+        capture_output=True,
+        text=True,
+        cwd=folder,
     )
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
@@ -137,6 +142,24 @@ def test_learned_words_fill_gaps_but_never_overrule_the_list(tmp_path):
     console.log(JSON.stringify(["old lighthouse", "boss", "lighthouse boss"].map(scene)));
     """
     assert run_node(tmp_path, script) == ["water", "boss", "boss"]
+
+
+def test_invented_ideas_are_understood_and_keep_their_mood(tmp_path):
+    script = """
+    const random = engine.randomFrom(1);
+    const learned = JSON.parse(fs.readFileSync(process.argv[2]));
+    const problems = [];
+    for (let i = 0; i < 400; i++) {
+      const idea = ideas.invent(random);
+      const { decided, mode } = prompt.interpret(idea, { learned, random });
+      const happy = /happy|cheerful|sunny|silly|bouncy|playful|heroic|glorious|peaceful|warm|sweet/.test(idea);
+      const sad = /spooky|haunted|gloomy|angry|dark|evil|lonely|sad|melancholic/.test(idea);
+      const wrong = (happy && mode === "minor") || (sad && mode === "major");
+      if (wrong || !decided.includes("scene") || !decided.includes("mode")) problems.push(`${idea}: ${mode} ${decided}`);
+    }
+    console.log(JSON.stringify([...new Set(problems)]));
+    """
+    assert run_node(tmp_path, script, DOCS / "words.json") == []
 
 
 def test_not_fast_is_slower_than_fast(tmp_path):

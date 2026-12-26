@@ -50,13 +50,13 @@ On games the model never saw, the loss is 0.99 per token (test split). In 120 so
 
 | Label | Song matches | Luck |
 |---|---|---|
-| Register (low, middle, high) | 78% | 33% |
-| Note length | 62% | 33% |
-| Drums | 59% | 33% |
-| Exact key | 43% | 4% |
-| Major or minor | 62% | 50% |
+| Register (low, middle, high) | 69% | 33% |
+| Note length | 63% | 33% |
+| Drums | 58% | 33% |
+| Exact key | 51% | 4% |
+| Major or minor | 63% | 50% |
 
-Density ranges from 3.9 notes per second (calm) to 23 (frantic). The scene label, harmony color and melody motion have little or no effect. Melodies of 8 notes or more that also occur in the training songs make up 0.1% of the generated melody, against 3% in real songs from unseen games.
+Density ranges from 4 notes per second (calm) to 21 (frantic). The scene label, harmony color and melody motion have little or no effect. Melodies of 8 notes or more that also occur in the training songs make up 0.1% of the generated melody, against 3% in real songs from unseen games. About 8% of songs get stuck repeating a few notes, against 2% of real songs.
 
 ## Layout
 

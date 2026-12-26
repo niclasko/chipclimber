@@ -1,51 +1,97 @@
-import { ENERGIES, SCENES, bpmToTempo, interpret, tempoToBpm } from "./prompt.js";
+import { Controls, VALID } from "./controls.js";
+import { bpmToTempo, interpret } from "./prompt.js";
+import { FAVOURITES, inventSeveral } from "./ideas.js";
 import { randomFrom } from "./engine.js";
 import { Scene } from "./scene.js";
+import { Sheet } from "./sheet.js";
 import { toWav } from "./synth.js";
 
 const $ = (id) => document.getElementById(id);
 const BARS = 16;
 const CHRISTMAS = "Christmas 1986";
-const IDEAS = [
-  CHRISTMAS,
-  "icy mountain climb", "final boss, fast and angry", "spooky castle", "happy village shop",
-  "lonely space station", "underwater, calm", "ninja chase at night",
-];
 
 const scene = new Scene($("scene"));
 const worker = new Worker("worker.js", { type: "module" });
 
 let games = {}, learned = {}, isReady = false;
-fetch("words.json").then((r) => (r.ok ? r.json() : {})).then((table) => (learned = table), () => {}); // optional
+const wordsLoaded = fetch("words.json").then((r) => (r.ok ? r.json() : {})).then((table) => (learned = table), () => {}); // optional
 let audio = null, output = null;
 let song = null; // the song being composed or played
 let requests = 0;
 
 const status = (text) => ($("status").textContent = text);
+const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+const words = () => $("prompt").value.trim() || $("prompt").placeholder;
 
-function options(select, values, label = (v) => v) {
-  select.replaceChildren(...values.map((value) => new Option(label(value), value)));
+// What the next press of Play will use. The seed is drawn in advance, so the settings on screen are
+// exactly the ones the song gets, including those left to chance.
+const next = { seed: newSeed(), byHand: {}, guess: null, controls: null, played: false, sampling: {} };
+
+// Links made before version 2 were sampled more cautiously. They keep that, so they keep their song.
+const VERSION = "2";
+const FIRST_SAMPLING = { temperature: 0.95, topP: 0.95 };
+
+const sheet = new Sheet($("sheet"), $("ticker"), BARS);
+const settings = new Controls($("settings"), (name, value) => {
+  next.byHand[name] = value;
+  refresh();
+  if (song && !song.stopped) play();
+});
+
+function refresh() {
+  const before = next.guess;
+  const guess = (next.guess = interpret(words(), { games, learned, random: randomFrom(next.seed) }));
+  const fromText = { scene: guess.scene, mode: guess.mode, energy: guess.energy, tempo: String(bpmToTempo(guess.bpm)), ...guess.traits };
+  // The latest wish wins: new words take back a setting that was changed by hand.
+  for (const name of guess.decided) {
+    if (before && next.text !== words() && before.values[name] !== fromText[name]) delete next.byHand[name];
+    if (next.byHand[name] === fromText[name]) delete next.byHand[name]; // the words already say so
+  }
+  guess.values = fromText;
+  next.text = words();
+  next.controls = { length: "long", ...fromText, ...next.byHand };
+  next.controls.key = `${guess.tonic}_${next.controls.mode}`;
+  settings.show(next.controls, guess.decided, next.byHand);
+  if (!song || song.stopped) scene.setMood(place());
 }
-options($("scene-select"), SCENES, (s) => (s === "gameover" ? "game over" : s));
-options($("energy-select"), ENERGIES);
-options($("tempo-select"), [...Array(16).keys()].reverse(), (i) => `${Math.round(tempoToBpm(i))} bpm`);
 
-for (const idea of IDEAS) {
+const place = () => (/christmas|xmas|1986/i.test(words()) ? "christmas" : next.controls.scene);
+
+function heard() {
+  const { understood } = next.guess;
+  return understood.length ? `Your words: ${understood.slice(0, 6).join(", ")}` : "No known words yet, so this one is a surprise";
+}
+
+function redraw() {
+  next.seed = newSeed();
+  next.sampling = {};
+  next.played = false;
+}
+
+function chip(text, onclick) {
   const button = document.createElement("button");
   button.type = "button";
-  button.textContent = idea;
-  button.disabled = true;
-  button.onclick = () => {
+  button.textContent = text;
+  button.disabled = !isReady;
+  button.onclick = onclick;
+  return button;
+}
+
+function offer(ideas) {
+  const fresh = chip("New ideas", () => {
+    offer(inventSeveral(3));
+    $("ideas").firstChild.focus();
+  });
+  fresh.id = "fresh";
+  $("ideas").replaceChildren(fresh, ...ideas.map((idea) => chip(idea, () => {
     $("prompt").value = idea;
-    start();
-  };
-  $("ideas").append(button);
+    next.byHand = {};
+    if (next.played) redraw();
+    refresh();
+    play();
+  })));
 }
-
-function newSeed() {
-  return crypto.getRandomValues(new Uint32Array(1))[0];
-}
-
+offer(FAVOURITES.slice(0, 3));
 function stop() {
   requests++;
   worker.postMessage({ type: "stop", id: requests });
@@ -59,30 +105,8 @@ function stop() {
   $("banner").hidden = true;
 }
 
-// Reads the text, then plays. `overrides` come from the dropdowns or a shared link.
-function start({ seed = newSeed(), overrides = {} } = {}) {
+function play() {
   if (!isReady) return;
-  const text = $("prompt").value.trim() || $("prompt").placeholder;
-  const guess = interpret(text, { games, learned, random: randomFrom(seed) });
-  const controls = {
-    scene: guess.scene,
-    mode: guess.mode,
-    energy: guess.energy,
-    tempo: String(bpmToTempo(guess.bpm)),
-    length: "long",
-    ...guess.traits,
-    ...overrides,
-  };
-  controls.key = `${guess.tonic}_${controls.mode}`;
-  play(text, controls, seed, guess.understood, guess.traits);
-}
-
-const DESCRIBE = {
-  register: (v) => `${v} notes`, drums: (v) => (v === "none" ? "no drums" : "heavy drums"),
-  touch: (v) => (v === "short" ? "crisp rhythm" : "long tones"),
-};
-
-function play(text, controls, seed, understood, traits) {
   stop();
   // Browsers only allow sound after a click or key press, which is what brought us here.
   audio ??= new AudioContext();
@@ -91,51 +115,52 @@ function play(text, controls, seed, understood, traits) {
   output.gain.value = 0.9;
   output.connect(audio.destination);
 
+  const { seed, controls, sampling } = next;
+  next.played = true;
   song = {
-    id: ++requests, text, controls, seed,
+    id: ++requests, text: words(), controls, seed, sampling, count: 0,
     bars: [], notes: [], times: [], next: 0, loops: 0, finished: false, began: performance.now(),
   };
-  $("scene-select").value = controls.scene;
-  $("mode-select").value = controls.mode;
-  $("energy-select").value = controls.energy;
-  $("tempo-select").value = controls.tempo;
+  sheet.clear(BARS);
   $("player").hidden = false;
-  $("ideas").hidden = true;
   $("save").disabled = true;
-  scene.setMood(/christmas|xmas|1986/i.test(text) ? "christmas" : controls.scene);
+  $("link").value = linkTo(song);
+  scene.setMood(place());
   measure();
-
-  song.summary = understood.length
-    ? `Heard: ${understood.slice(0, 6).join(", ")}`
-    : "No mood words found, so this one is a surprise";
-  const plan = Object.entries(traits).map(([name, value]) => DESCRIBE[name](value));
-  song.summary += `. Aiming for ${[controls.mode, ...plan].join(", ")}`;
-  status(`${song.summary}. Composing...`);
-  worker.postMessage({ type: "compose", id: song.id, controls, seed, bars: BARS, sampleRate: audio.sampleRate });
+  $("status").setAttribute("aria-busy", "true"); // spares screen readers the running count
+  status("Writing...");
+  worker.postMessage({ type: "compose", id: song.id, controls, seed, bars: BARS, sampleRate: audio.sampleRate, ...sampling });
 }
-
-worker.onmessage = ({ data }) => {
+worker.onmessage = async ({ data }) => {
   if (data.type === "loading") {
     status(`Loading the composer... ${Math.round(data.share * 100)}%`);
   } else if (data.type === "ready") {
     ({ games } = data);
+    await wordsLoaded;
     isReady = true;
     $("play").disabled = false;
     $("play").textContent = "Play";
     for (const button of $("ideas").children) button.disabled = false;
-    status("Type a place, a mood or a speed. The song is composed on your device.");
+    status("Type, and watch the settings follow your words.");
     openSharedLink();
   } else if (data.type === "error") {
     $("play").textContent = "Offline";
     status(`The composer could not load (${data.message}). Reload the page to try again.`);
   } else if (song && data.id === song.id) {
-    if (data.type === "bar") {
+    if (data.type === "tokens") {
+      song.count = data.count;
+      sheet.add(data.tokens, data.notes);
+      status(`Writing token ${data.count}...`);
+    } else if (data.type === "bar") {
       song.bars.push(data.audio);
       song.notes.push(data.notes);
     } else if (data.type === "done") {
       song.finished = true;
       $("save").disabled = false;
-      status(`${song.summary}. ${data.bars} bars, looping.`);
+      const seconds = ((performance.now() - song.began) / 1000).toFixed(1);
+      sheet.finish(data.bars);
+      $("status").removeAttribute("aria-busy");
+      status(`Written just now: ${song.count.toLocaleString("en")} tokens in ${seconds} seconds.`);
     }
     schedule();
   }
@@ -182,12 +207,13 @@ let previous = performance.now(), shownLoop = 0;
 function frame(now) {
   const delta = Math.min(0.1, (now - previous) / 1000);
   previous = now;
-  let climb = null;
+  let climb = null, spot = null;
   if (song && !song.stopped && song.times.length) {
     const time = audio.currentTime - (audio.outputLatency || 0);
     const bar = song.times.find((b) => time < b.end) ?? song.times.at(-1);
     const within = Math.min(0.999, Math.max(0, (time - bar.start) / (bar.end - bar.start)));
     climb = bar.floor + within;
+    spot = bar.index + within;
     const notes = song.notes[bar.index];
     while (bar.hits < notes.length && notes[bar.hits].start / 32 <= within) {
       const note = notes[bar.hits++];
@@ -204,6 +230,7 @@ function frame(now) {
     }
   }
   scene.draw(now / 1000, delta, climb);
+  if (song && !song.stopped) sheet.draw(spot, !song.finished, now / 1000);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -215,41 +242,59 @@ function measure() {
 new ResizeObserver(measure).observe($("panel"));
 addEventListener("resize", measure);
 
-const chosen = () => ({
-  scene: $("scene-select").value,
-  mode: $("mode-select").value,
-  energy: $("energy-select").value,
-  tempo: $("tempo-select").value,
-});
-
+$("prompt").oninput = () => {
+  if (next.played) redraw();
+  refresh();
+  if (isReady) status(heard());
+};
 $("form").onsubmit = (event) => {
   event.preventDefault();
   $("prompt").blur();
   if (/\brambo\b/i.test($("prompt").value)) return location.assign("rambo.html"); // a true story
-  start();
+  if (next.played) redraw();
+  refresh();
+  play();
 };
-$("again").onclick = () => start({ overrides: chosen() });
+$("again").onclick = () => {
+  const { length, key, ...same } = song.controls;
+  next.byHand = { ...same };
+  redraw();
+  refresh();
+  play();
+};
 $("stop").onclick = () => {
   stop();
   $("player").hidden = true;
-  $("ideas").hidden = false;
-  scene.setMood();
+  showLink(false);
+  refresh();
   status("Stopped. What should we play next?");
 };
-for (const id of ["scene-select", "mode-select", "energy-select", "tempo-select"]) {
-  $(id).onchange = () => start({ seed: song.seed, overrides: chosen() });
+
+function linkTo({ text, seed, controls, sampling }) {
+  const { length, key, ...shown } = controls;
+  if (sampling !== FIRST_SAMPLING) shown.v = VERSION;
+  return `${location.origin}${location.pathname}#${new URLSearchParams({ q: text, seed, ...shown })}`;
 }
 
-$("share").onclick = async () => {
-  const { text, seed, controls } = song;
-  const hash = new URLSearchParams({ q: text, seed, scene: controls.scene, mode: controls.mode, energy: controls.energy, tempo: controls.tempo });
-  const link = `${location.origin}${location.pathname}#${hash}`;
+function showLink(open) {
+  $("share-box").hidden = !open;
+  $("share").setAttribute("aria-expanded", open);
+  $("copy").textContent = "Copy";
+}
+$("share").onclick = () => {
+  const open = $("share-box").hidden;
+  showLink(open);
+  if (open) $("link").select();
+};
+$("link").onfocus = () => $("link").select();
+$("copy").onclick = async () => {
+  $("link").select();
   try {
-    await navigator.clipboard.writeText(link);
-    status("Link copied. It replays exactly this song.");
+    await navigator.clipboard.writeText($("link").value);
+    $("copy").textContent = "Copied!";
+    setTimeout(() => ($("copy").textContent = "Copy"), 2000);
   } catch {
-    location.hash = hash;
-    status("Copy the link from the address bar. It replays exactly this song.");
+    status("Your browser blocked copying. The link is selected, so copy it from the box.");
   }
 };
 
@@ -261,29 +306,19 @@ $("save").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 };
 
-let shared = null;
 function openSharedLink() {
   const query = new URLSearchParams(location.hash.slice(1));
-  if (location.hash === "#christmas") {
-    $("prompt").value = CHRISTMAS;
-    scene.setMood("christmas");
-    status("Press Play. Player 2 is ready.");
+  if (location.hash === "#christmas") $("prompt").value = CHRISTMAS;
+  if (query.has("seed")) {
+    $("prompt").value = (query.get("q") ?? "").slice(0, 160);
+    next.seed = Number(query.get("seed")) >>> 0;
+    if (query.get("v") !== VERSION) next.sampling = FIRST_SAMPLING;
+    for (const [name, allowed] of Object.entries(VALID)) {
+      if (allowed.includes(query.get(name))) next.byHand[name] = query.get(name);
+    }
   }
-  if (!query.has("seed")) return;
-  const valid = {
-    scene: SCENES, mode: ["major", "minor"], energy: ENERGIES, tempo: [...Array(16).keys()].map(String),
-  };
-  const overrides = {};
-  for (const [key, allowed] of Object.entries(valid)) {
-    if (allowed.includes(query.get(key))) overrides[key] = query.get(key);
-  }
-  shared = { seed: Number(query.get("seed")) >>> 0, overrides };
-  $("prompt").value = (query.get("q") ?? "").slice(0, 160);
-  status("Someone sent you a song. Press Play to hear it.");
-  $("form").onsubmit = (event) => {
-    event.preventDefault();
-    const same = $("prompt").value === (query.get("q") ?? "").slice(0, 160);
-    start(shared && same ? shared : {});
-    shared = null;
-  };
+  refresh();
+  if (query.has("seed")) status("Someone sent you a song. Press Play to hear it.");
+  else if (location.hash === "#christmas") status("Press Play. Player 2 is ready.");
 }
+refresh();

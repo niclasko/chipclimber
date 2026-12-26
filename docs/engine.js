@@ -248,7 +248,7 @@ function sample(logits, grammar, temperature, topP, random) {
 // they make is exaggerated by that factor. Mirrors generate() in chipclimber/generate.py.
 const GUIDED = ["key", "energy", "register", "drums", "touch", "color", "motion"];
 
-export function* compose(model, transformer, { controls, bars, seed, temperature = 0.95, topP = 0.95, guidance = 2.5 }) {
+export function* compose(model, transformer, { controls, bars, seed, temperature = 1.1, topP = 0.98, guidance = 2.5, onToken }) {
   const id = (text) => model.vocab.indexOf(text);
   const prefix = [id("BOS")], plainPrefix = [id("BOS")];
   for (const name of model.controls) {
@@ -289,6 +289,7 @@ export function* compose(model, transformer, { controls, bars, seed, temperature
       const [volume, duty, envelope] = sounds[VOICES[pending.voice]] ?? fallback;
       notes.push({ ...pending, start: grammar.position, length: Number(value), volume, duty, envelope });
     }
+    onToken?.(model.vocab[next], grammar, kind === "dur" ? notes.at(-1) : null);
     logits = predict(next);
   }
   // Out of context: the unfinished bar is dropped so the song still loops on a bar line.
