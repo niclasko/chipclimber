@@ -1,5 +1,5 @@
 // Draws the token strips, waveforms and loss chart in how.html.
-import { CLIMBERS, SHARED, STAND } from "./scene.js?v=3";
+import { CLIMBERS, SHARED, STAND } from "./scene.js?v=4";
 
 const COLORS = ["#f8b800", "#58d854", "#3cbcfc", "#f85898"];
 
@@ -33,7 +33,7 @@ document.getElementById("waves").innerHTML = [
 ].join("");
 
 async function chart() {
-  const response = await fetch("training.json?v=3");
+  const response = await fetch("training.json?v=4");
   if (!response.ok) return;
   const log = await response.json();
   const width = 720, height = 300, left = 44, bottom = 262, top = 16;

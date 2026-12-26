@@ -94,6 +94,16 @@ figcaption { margin-top: 10px; font-size: 14px; color: #b9c4f0; }
 .game #caption { min-height: 5em; margin: 20px 0 12px; }
 .game .button { border: 0; min-width: 220px; min-height: 52px; cursor: pointer; touch-action: manipulation; }
 
+#entry { margin: 0 0 20px; font: 12px/2 var(--pixel); color: var(--gold); }
+#entry input { width: 104px; padding: 12px; border: 0; background: #14205a; color: #fff; font: 20px var(--pixel); text-transform: uppercase; }
+#entry .button { min-width: 0; }
+#scores { margin-top: 28px; font: 14px/2 var(--pixel); }
+#scores h2 { margin-bottom: 8px; color: var(--ice); }
+#board { margin: 0; padding: 0; list-style: none; counter-reset: rank; }
+#board li { display: flex; gap: 24px; counter-increment: rank; }
+#board li::before { content: counter(rank); color: var(--ice); }
+#board .new { color: var(--gold); }
+
 footer { margin-top: 56px; font-size: 13px; color: #b9c4f0; }
 
 @media (max-width: 520px) {

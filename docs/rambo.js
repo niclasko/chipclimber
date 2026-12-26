@@ -3,6 +3,10 @@ const canvas = document.getElementById("stage");
 const g = canvas.getContext("2d");
 const caption = document.getElementById("caption");
 const button = document.getElementById("go");
+const again = document.getElementById("again");
+const entry = document.getElementById("entry");
+const initials = document.getElementById("initials");
+const scores = document.getElementById("scores");
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const MARTIN = { hair: "#7a4a20", shirt: "#e45c10" };
@@ -82,12 +86,46 @@ function kid(x, y, who, { step = 0, arm = 0, band = false, tall = 0, bandage = f
   }
 }
 
-const LETTERS = { V: "101101101101010", I: "111010010010111", D: "110101101101110", E: "111100110100111", O: "111101101101111", M: "101111111101101", X: "101101010101101" };
-function sign(text, x, y, color) {
+const LETTERS = { V: "101101101101010", I: "111010010010111", D: "110101101101110", E: "111100110100111", O: "111101101101111", M: "101111111101101", X: "101101010101101",
+  0: "111101101101111", 1: "010110010010111", 2: "111001111100111", 3: "111001111001111", 4: "101101111001001",
+  5: "111100111001111", 6: "111100111101111", 7: "111001001001001", 8: "111101111101111", 9: "111101111001111", ".": "000000000000010" };
+function sign(text, x, y, color, size = 2) {
   [...text].forEach((letter, i) => [...LETTERS[letter]].forEach((bit, b) => {
-    if (bit === "1") box(color, x + i * 8 + (b % 3) * 2, y + Math.floor(b / 3) * 2, 2, 2);
+    if (bit === "1") box(color, x + (i * 4 + (b % 3)) * size, y + Math.floor(b / 3) * size, size, size);
   }));
 }
+
+// The board lives in this browser only. Two brothers have set the times to beat.
+const BOARD = "rambo-times";
+const FIRST_TIMES = [{ name: "RAM", time: 10.5 }, { name: "NIC", time: 12.5 }];
+function readBoard() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(BOARD));
+    if (Array.isArray(saved) && saved.every((s) => typeof s.name === "string" && Number.isFinite(s.time))) return saved;
+  } catch { /* storage can be blocked or damaged */ }
+  return FIRST_TIMES;
+}
+function showBoard(board, latest) {
+  document.getElementById("board").replaceChildren(...board.map((score) => {
+    const row = document.createElement("li");
+    row.className = score === latest ? "new" : "";
+    for (const text of [score.name, `${score.time.toFixed(2)} s`]) row.append(Object.assign(document.createElement("span"), { textContent: text }));
+    return row;
+  }));
+  scores.hidden = false;
+}
+entry.onsubmit = (event) => {
+  event.preventDefault();
+  const latest = { name: initials.value.toUpperCase(), time: state.time };
+  const board = [...readBoard(), latest].sort((a, b) => a.time - b.time).slice(0, 5);
+  try {
+    localStorage.setItem(BOARD, JSON.stringify(board));
+  } catch { /* still shown for this visit */ }
+  entry.hidden = true;
+  showBoard(board, latest);
+  button.hidden = again.hidden = false;
+  button.focus();
+};
 
 function street(time, broken) {
   box("#e8b060", 0, 0, 240, 30);
@@ -211,6 +249,7 @@ function evening(time) {
   }
   for (let y = 51; y < 79; y += 4) for (let i = 0; i < 2; i++) box((y / 4 + i) % 2 < 1 ? "#fcfcfc" : "#1a1020", 104 + 620 - run + i * 3, y, 3, 4);
   const stride = moving && !lift ? Math.floor(state.race * 90) % 2 : 0;
+  sign(state.time.toFixed(2).padStart(5, "0"), 78, 23, "#fcfcfc");
   const y = 66 - lift;
   box("#7a4a20", 98, y - 15, 5, 3);
   box(SKIN, 98, y - 12, 5, 3);
@@ -230,7 +269,7 @@ function evening(time) {
   box("#fcfcfc", 9, 109 - Math.round(0.35 * 76), 18, 1);
 }
 
-const state = { name: "intro", since: 0, run: 0, speed: 0, hand: 1, race: 0, steps: 0 };
+const state = { name: "intro", since: 0, run: 0, speed: 0, hand: 1, race: 0, steps: 0, pace: 0, time: 0 };
 let shards = [];
 let clock = 0;
 let refocus = false;
@@ -261,20 +300,47 @@ const press = {
     jingle([392, 330, 262]);
   },
   hospital() {
-    Object.assign(state, { hand: 1, race: 0 });
-    go("evening", "Of course they could. It was probably Track & Field, a game about hitting buttons as fast as you can. Tap to run, but keep that finger up! Below the line, he stops.", "Finger up!");
-    jingle([523, 659, 784]);
+    startRace("Of course they could. It was probably Track & Field, a game about hitting buttons as fast as you can. Tap to run, but keep that finger up! Below the line, he stops.");
   },
   evening() {
+    state.pace = Math.min(0.14, state.pace + 0.022);
     state.hand = Math.min(1, state.hand + 0.2);
     tone(500 + state.hand * 400, 700 + state.hand * 400, 0.06);
   },
   end() {
-    Object.assign(state, { run: 0, speed: 0, hand: 1, race: 0 });
-    shards = [];
-    intro();
+    startRace("Tap as fast as you can, and keep that finger up!");
   },
 };
+
+function startRace(text) {
+  Object.assign(state, { hand: 1, race: 0, pace: 0, time: 0 });
+  scores.hidden = again.hidden = entry.hidden = true;
+  go("evening", text, "Run!");
+  jingle([523, 659, 784]);
+}
+
+function finishRace() {
+  Object.assign(state, { hand: 1, race: 1, time: Math.round(state.time * 100) / 100 });
+  const board = readBoard();
+  const best = board.length < 5 || state.time < board.at(-1).time;
+  go("end", `${state.time.toFixed(2)} seconds! That is dedication. From then on, they had a name for him at Videomix: Rambo.`, "Run again");
+  showBoard(board);
+  // While someone types initials, the other buttons wait. Fast tappers would press them by mistake.
+  button.hidden = best;
+  again.hidden = best;
+  entry.hidden = !best;
+  if (best) setTimeout(() => initials.focus(), 600);
+  jingle([523, 523, 659, 784, 659, 784, 1047]);
+}
+
+again.onclick = () => {
+  Object.assign(state, { run: 0, speed: 0, hand: 1, race: 0 });
+  shards = [];
+  scores.hidden = again.hidden = true;
+  intro();
+};
+// Holding Enter would otherwise repeat the press by itself.
+button.onkeydown = (event) => event.repeat && event.preventDefault();
 
 button.onclick = () => {
   audio ??= new AudioContext();
@@ -311,12 +377,10 @@ function update(delta) {
     go("crashed", "It was a very clean window. Martin landed on the shop floor and, by some miracle, hurt only one finger. Niclas had been about to do exactly the same.", "To the hospital");
   } else if (state.name === "evening") {
     state.hand = Math.max(0, state.hand - delta * 0.34);
-    if (state.hand > 0.35) state.race += delta / 11;
-    if (state.race >= 1) {
-      state.hand = 1;
-      go("end", "First across the line! That is dedication. From then on, they had a name for him at Videomix: Rambo.", "Play again");
-      jingle([523, 523, 659, 784, 659, 784, 1047]);
-    }
+    state.pace *= Math.exp(-delta * 1.6);
+    if (state.pace > 0.001 || state.time) state.time = Math.min(99.99, state.time + delta);
+    if (state.hand > 0.35) state.race += state.pace * delta;
+    if (state.race >= 1) finishRace();
   }
   for (const s of shards) {
     s.life -= delta;
