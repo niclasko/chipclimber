@@ -1,21 +1,21 @@
-import { Controls, VALID } from "./controls.js?v=6";
-import { bpmToTempo, interpret } from "./prompt.js?v=6";
-import { FAVOURITES, inventSeveral } from "./ideas.js?v=6";
-import { Game } from "./game.js?v=6";
-import { randomFrom } from "./engine.js?v=6";
-import { CLIMBERS, SHARED, STAND, Scene } from "./scene.js?v=6";
-import { Sheet } from "./sheet.js?v=6";
-import { toWav } from "./synth.js?v=6";
+import { Controls, VALID } from "./controls.js?v=7";
+import { bpmToTempo, interpret } from "./prompt.js?v=7";
+import { FAVOURITES, inventSeveral } from "./ideas.js?v=7";
+import { Game } from "./game.js?v=7";
+import { randomFrom } from "./engine.js?v=7";
+import { CLIMBERS, SHARED, STAND, Scene } from "./scene.js?v=7";
+import { Sheet } from "./sheet.js?v=7";
+import { toWav } from "./synth.js?v=7";
 
 const $ = (id) => document.getElementById(id);
 const BARS = 16;
 const CHRISTMAS = "Christmas 1986";
 
 const scene = new Scene($("scene"));
-const worker = new Worker("worker.js?v=6", { type: "module" });
+const worker = new Worker("worker.js?v=7", { type: "module" });
 
 let games = {}, learned = {}, isReady = false;
-const wordsLoaded = fetch("words.json?v=6").then((r) => (r.ok ? r.json() : {})).then((table) => (learned = table), () => {}); // optional
+const wordsLoaded = fetch("words.json?v=7").then((r) => (r.ok ? r.json() : {})).then((table) => (learned = table), () => {}); // optional
 let audio = null, output = null;
 let song = null; // the song being composed or played
 let requests = 0;
@@ -413,6 +413,7 @@ function openSharedLink() {
       if (allowed.includes(query.get(name))) next.byHand[name] = query.get(name);
     }
   }
+  next.text = words(); // the link's settings stand, even where its words suggest otherwise
   refresh();
   if (query.has("seed")) status("Someone sent you a song. Press Play to hear it.");
   else if (query.has("like")) status("Settings borrowed from that song. Press Play for a new one.");
