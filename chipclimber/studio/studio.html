@@ -11,7 +11,7 @@
 <body>
   <header>
     <h1>Chipclimber Studio</h1>
-    <p>Teach the model your taste. Everything stays on this computer.</p>
+    <p>Tune the model on the greatest hits. Everything stays on this computer.</p>
   </header>
   <svg id="mountain" viewBox="0 0 240 62" aria-hidden="true"></svg>
   <div class="layout">
@@ -45,6 +45,16 @@
           <fluent-button id="back" appearance="subtle">Previous pair</fluent-button>
         </div>
       </div>
+      <details id="hits" hidden>
+        <summary></summary>
+        <div class="actions">
+          <fluent-button id="jukebox">Play all</fluent-button>
+          <fluent-button id="skip" hidden>Next tune</fluent-button>
+        </div>
+        <p id="now" role="status">Choose a tune to hear the original.</p>
+        <dl></dl>
+        <p>This list is the file hits.txt in the chipclimber folder. Change it as you like.</p>
+      </details>
       <table id="report" hidden></table>
       <div class="actions">
         <fluent-button id="go" appearance="primary" hidden></fluent-button>
@@ -52,6 +62,6 @@
       </div>
     </main>
   </div>
-  <footer>Progress is saved as you go. You can close this or switch off the computer at any time and continue later.</footer>
+  <footer>Finished steps and every choice are saved, so you can close this and continue later.</footer>
 </body>
 </html>

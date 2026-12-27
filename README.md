@@ -27,11 +27,11 @@ chipclimber generate --scene boss --mode minor --energy frantic --bpm 160
 | `chipclimber collection` | Rebuilds the song list in `docs/collection.json` (titles and measurements, no music) |
 | `chipclimber serve` | Runs the web app at http://localhost:8000. Its collection page can also play the original songs, from your own copy of the dataset |
 
-### Make it better at what you like
+### Tune it on the greatest hits
 
-`chipclimber studio` opens a page on your own computer that fine-tunes the model on its own better songs, in five steps: write songs, listen and choose, learn, compare, and a blind final test. Progress is saved as it goes, so you can stop or switch off at any time and continue later. On Windows you can also double-click `studio.cmd`.
+`chipclimber studio` opens a page on your own computer with three steps: train some more on about 100 of the best-loved tunes in the training songs, compare the result with the current model, and judge both in a blind final. The current model is kept. On Windows you can also double-click `studio.cmd`.
 
-The score behind it uses simple music theory, with ranges taken from real NES songs, so both chaos and endless repetition lose points. Your choices decide how much each part counts. The steps also exist as commands: `pool`, `tune` and `compare`.
+The tunes are listed in [hits.txt](chipclimber/hits.txt), so change them as you like. The steps also exist as commands: `hits` and `compare`. The comparison uses simple music theory, with ranges taken from real NES songs, so both chaos and endless repetition lose points.
 
 Add `--help` to any command for its options. NVIDIA, AMD (ROCm), Apple and CPU are detected automatically.
 

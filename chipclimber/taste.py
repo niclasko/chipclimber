@@ -223,11 +223,6 @@ def normal_taste(root: Path, out: Path) -> Taste:
     return Taste.load(path)
 
 
-def agreement(taste: Taste, choices: list[tuple[np.ndarray, np.ndarray]]) -> float:
-    """Share of choices the score would also have made."""
-    return float(np.mean([taste.score(a) > taste.score(b) for a, b in choices]))
-
-
 def spoil(song, how: str, others: list, rng: np.random.Generator) -> list[int]:
     """A deliberately bad version of a real song, to check that the score notices."""
     source = tk.decode([int(t) for t in song])
@@ -252,18 +247,3 @@ def spoil(song, how: str, others: list, rng: np.random.Generator) -> list[int]:
             for n in first
         ]
     return tk.encode(tk.Song(notes, source.step, source.controls))
-
-
-def check(root: Path, taste: Taste, limit: int = 150) -> dict[str, float]:
-    """How often a real song from an unseen game beats its spoiled version. 0.5 is guessing."""
-    rng = np.random.default_rng(0)
-    songs = [s for s in data.load_split(root, "test") if measure(s) is not None][:limit]
-    report = {}
-    for how in SPOILS:
-        wins = []
-        for song in songs:
-            values = measure(spoil(song, how, songs, rng))
-            if values is not None:
-                wins.append(taste.score(measure(song)) > taste.score(values))
-        report[how] = float(np.mean(wins))
-    return report

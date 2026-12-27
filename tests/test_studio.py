@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 import torch
 
-from chipclimber import data, prefer
+from chipclimber import data, hits
 from chipclimber import tokenizer as tk
 from chipclimber.model import ChipClimber, ModelConfig, save
 from chipclimber.studio import Studio, serve
@@ -68,72 +68,49 @@ def test_returning_melody_beats_both_wandering_and_looping():
     assert theme > taste.score(measure(tune_of(lambda i: THEME[i % 8])))
 
 
-def test_unfinished_pool_file_is_ignored(tmp_path):
-    folder = tmp_path / "pool"
-    folder.mkdir()
-    (folder / "00000.json").write_text(json.dumps([{"request": 0}]), encoding="utf-8")
-    (folder / "00005.part").write_text('[{"request": 5', encoding="utf-8")
-    assert prefer.read_pool(tmp_path) == [{"request": 0}]
-
-
-def test_preference_step_raises_the_better_song_and_ignores_padding():
-    torch.manual_seed(0)
-    config = ModelConfig(vocab=len(tk.VOCAB), context=400, dim=32, layers=2, heads=2, hidden=48)
-    model, device = ChipClimber(config).eval(), torch.device("cpu")
-    frozen = ChipClimber(config).eval()
-    frozen.load_state_dict(model.state_dict())
-    better, worse = tune_of(lambda i: THEME[i % 8], 8), tune_of(lambda i: 60, 4)
-    pairs = [({"key": "0_major", "tempo": "8", "length": "long"}, better, worse)]
-    hide = np.array([False])
-    assert prefer.margins(model, frozen, pairs, hide, device).item() == pytest.approx(0, abs=1e-2)
-    _, mask = prefer._rows(pairs, hide, device)
-    alone = [t for t in worse[tk.PREFIX_LENGTH :] if t != tk.ID["EOS"]]
-    assert mask.sum(1).tolist()[1] == len(alone)
-    optimizer = torch.optim.SGD(model.parameters(), lr=1e-3)
-    (-prefer.margins(model, frozen, pairs, hide, device).sum()).backward()
-    optimizer.step()
-    assert prefer.margins(model, frozen, pairs, hide, device).item() > 0
-
-
-def test_interrupted_tuning_continues(tmp_path, monkeypatch):
+def test_tuning_learns_the_hits_and_clears_older_results(tmp_path, monkeypatch):
     torch.manual_seed(0)
     config = ModelConfig(vocab=len(tk.VOCAB), context=300, dim=32, layers=1, heads=2, hidden=48)
     save(ChipClimber(config), tmp_path / "old.pt")
     songs = [np.array(tune_of(lambda i, k=k: THEME[(i + k) % 8], 8)) for k in range(4)]
     monkeypatch.setattr(data, "load_split", lambda root, split: songs)
-    monkeypatch.setattr(prefer, "pick_device", lambda: torch.device("cpu"))
-    better, worse = tune_of(lambda i: THEME[i % 8], 6), tune_of(lambda i: 60, 6)
-    pairs = [({"key": "0_major", "tempo": "8", "length": "long"}, better, worse)] * 12
-    target = tmp_path / "best.pt"
+    monkeypatch.setattr(hits, "hit_songs", lambda root: songs[:1])
+    monkeypatch.setattr(hits, "pick_device", lambda: torch.device("cpu"))
+    before = (tmp_path / "old.pt").read_bytes()
+    (tmp_path / "report.json").write_text("{}", encoding="utf-8")
+    target = hits.tune(tmp_path, tmp_path / "old.pt", tmp_path, 6, batch=2, lr=1e-2, every=3)
+    status = json.loads((tmp_path / "hits.json").read_text(encoding="utf-8"))
+    assert target.exists() and (tmp_path / "old.pt").read_bytes() == before
+    assert not (tmp_path / "report.json").exists()
+    assert [row["step"] for row in status["log"]] == [0, 3, 6] and status["finished"]
+    assert status["log"][-1]["hits"] < status["log"][0]["hits"]
 
-    def run(steps):
-        return prefer.tune(
-            tmp_path, tmp_path / "old.pt", target, pairs, steps, batch=2, lr=1e-3, every=2
-        )
 
-    write, calls = prefer.write_json, []
-
-    def power_cut(path, value):
-        write(path, value)
-        calls.append(path)
-        if len(calls) == 3:
-            raise KeyboardInterrupt
-
-    monkeypatch.setattr(prefer, "write_json", power_cut)
-    with pytest.raises(KeyboardInterrupt):
-        run(6)
-    monkeypatch.setattr(prefer, "write_json", write)
-    assert run(6) == target
-    status = json.loads((tmp_path / "tune.json").read_text(encoding="utf-8"))
-    assert [row["step"] for row in status["log"]] == [2, 4, 6] and status["finished"]
-    assert not (tmp_path / "resume.pt").exists()
+def test_hits_are_found_whatever_the_punctuation_and_never_in_unseen_games(tmp_path, monkeypatch):
+    listed = tmp_path / "hits.txt"
+    listed.write_text("# note\nDr. Mario | Fever (Fast); Chill\n", encoding="utf-8")
+    for split, name in (
+        ("train", "082_DrMario_02_03FeverFast"),
+        ("valid", "082_DrMario_03_04Chill"),
+    ):
+        (tmp_path / split).mkdir()
+        (tmp_path / split / f"{name}.mid").touch()
+    monkeypatch.setattr(hits, "HITS", listed)
+    monkeypatch.setattr(data, "download", lambda root: root)
+    song = tk.decode(tune_of(lambda i: THEME[i % 8]))
+    monkeypatch.setattr(tk, "load_song", lambda path: song)
+    assert len(hits.hit_songs(tmp_path)) == 1
+    monkeypatch.setattr(hits, "original", lambda root, name: name)
+    assert hits.play_hit(tmp_path, "Dr. Mario", "Fever (Fast)") == "082_DrMario_02_03FeverFast"
+    assert hits.play_hit(tmp_path, "Dr. Mario", "Chill") is None  # listed, but in an unseen game
+    assert hits.play_hit(tmp_path, "Dr. Mario", "Not listed") is None
 
 
 def test_studio_is_blind_and_accepts_only_valid_local_requests(tmp_path):
     song = tune_of(lambda i: THEME[i % 8])
     pairs = [{"id": 0, "controls": {}, "songs": [song, song], "models": ["old", "new"]}]
-    prefer.write_json(tmp_path / "compare.json", pairs)
-    prefer.write_json(tmp_path / "report.json", {"old": {}, "new": {}})
+    hits.write_json(tmp_path / "compare.json", pairs)
+    hits.write_json(tmp_path / "report.json", {"old": {}, "new": {}})
     server = serve(Studio(tmp_path, tmp_path / "none.pt", tmp_path), 0)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_port}/local"
@@ -150,9 +127,9 @@ def test_studio_is_blind_and_accepts_only_valid_local_requests(tmp_path):
         except urllib.error.HTTPError as error:
             return error.code, ""
 
-    choice = {"set": "final", "id": 0, "choice": 1}
+    choice = {"id": 0, "choice": 1}
     try:
-        assert "models" not in ask("pairs/final")[1] and '"old"' not in ask("pairs/final")[1]
+        assert "models" not in ask("pairs")[1] and '"old"' not in ask("pairs")[1]
         assert "tally" not in json.loads(ask("state")[1])["final"]
         assert ask("choice", choice | {"id": 9})[0] == 400
         assert ask("choice", choice | {"choice": True})[0] == 400

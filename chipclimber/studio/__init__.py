@@ -11,19 +11,13 @@ import threading
 import time
 import webbrowser
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
-from .. import prefer
+from .. import hits
 from .. import tokenizer as tk
-from ..taste import normal_taste
 
 HERE = Path(__file__).parent
-REQUESTS, EACH, PAIRS = 500, 8, 24
-ENOUGH = 60  # requests needed before listening makes sense
-JOBS = ("pool", "tune", "compare")
-SETS = {
-    "taste": ("pairs.json", "choices.jsonl"),
-    "final": ("compare.json", "compare_choices.jsonl"),
-}
+JOBS = ("hits", "compare")
 STATIC = {
     "/": ("studio.html", "text/html; charset=utf-8"),
     "/studio.css": ("studio.css", "text/css; charset=utf-8"),
@@ -50,26 +44,18 @@ class Studio:
         self.data, self.checkpoint, self.out = data, checkpoint, out
         self.lock, self.port = threading.RLock(), 0
         self.job, self.name, self.began, self.stopped = None, None, 0.0, False
-        self.counted: dict[Path, int] = {}  # pool files never change once written
         out.mkdir(parents=True, exist_ok=True)
-
-    def _requests_in(self, path: Path) -> int:
-        if path not in self.counted:
-            self.counted[path] = len({row["request"] for row in _read(path)})
-        return self.counted[path]
 
     def running(self) -> str | None:
         return self.name if self.job and self.job.poll() is None else None
 
-    def start(self, name: str, fresh: bool = False) -> bool:
+    def start(self, name: str) -> bool:
         with self.lock:
             if self.running():
                 return False
             command = [sys.executable, "-u", "-m", "chipclimber", name]
             command += ["--attached", self.port]  # the job ends when we stop answering
             command += ["--data", self.data, "--checkpoint", self.checkpoint, "--out", self.out]
-            if name == "tune" and fresh:
-                command.append("--fresh")
             with (self.out / "job.log").open("wb") as log:
                 self.job = subprocess.Popen(
                     [str(part) for part in command],
@@ -87,77 +73,53 @@ class Studio:
                 self.job.kill()
                 self.job.wait()
 
-    def pairs(self, which: str) -> list[dict]:
-        with self.lock:
-            path = self.out / SETS[which][0]
-            if which == "taste" and not path.exists():
-                pool = prefer.read_pool(self.out)
-                taste = normal_taste(self.data, self.out)
-                prefer.write_json(path, prefer.listening_pairs(pool, taste, PAIRS))
-            return _read(path) or []
+    def pairs(self) -> list[dict]:
+        return _read(self.out / "compare.json") or []
 
-    def choices(self, which: str) -> list[dict]:
-        return prefer.read_lines(self.out / SETS[which][1])
+    def choices(self) -> list[dict]:
+        path = self.out / "choices.jsonl"
+        lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+        return [json.loads(line) for line in lines if line]
 
-    def choose(self, which: str, number, choice) -> bool:
+    def choose(self, number, choice) -> bool:
         with self.lock:
             if type(choice) not in (int, type(None)) or choice not in (0, 1, None):
                 return False
-            if number not in [p["id"] for p in self.pairs(which)]:
+            if number not in [p["id"] for p in self.pairs()]:
                 return False
-            prefer.append_lines(self.out / SETS[which][1], [{"id": number, "choice": choice}])
+            with (self.out / "choices.jsonl").open("a", encoding="utf-8") as file:
+                file.write(json.dumps({"id": number, "choice": choice}) + "\n")
             return True
 
     def state(self) -> dict:
         with self.lock:
-            running = self.running()
-            files = sorted((self.out / "pool").glob("*.json"))
-            done = sum(map(self._requests_in, files))
-            failed = None
+            running, failed, final = self.running(), None, None
             if self.job and not running and not self.stopped and self.job.returncode:
                 log = (self.out / "job.log").read_text(encoding="utf-8", errors="replace")
                 failed = {"job": self.name, "message": (log.strip().splitlines() or ["?"])[-1]}
-            tune, report, final = (
-                _read(self.out / "tune.json"),
-                _read(self.out / "report.json"),
-                None,
-            )
+            tuned, report = _read(self.out / "hits.json"), _read(self.out / "report.json")
             if report:
-                final = self._heard("final")
+                pairs, choices = self.pairs(), self.choices()
+                final = {"done": len({row["id"] for row in choices}), "total": len(pairs)}
                 if final["done"] == final["total"]:  # telling earlier would spoil the blind test
-                    final["tally"] = prefer.tally(self.pairs("final"), self.choices("final"))
+                    final["tally"] = hits.tally(pairs, choices)
             return {
                 "running": running,
                 "failed": failed,
-                "seconds_left": self._seconds_left(running, files, done, tune),
-                "pool": {"done": done, "total": REQUESTS, "each": EACH, "enough": ENOUGH},
-                "taste": self._heard("taste"),
-                "tune": tune,
+                "seconds_left": self._seconds_left(tuned) if running == "hits" else None,
+                "hit_list": hits.hit_list(),
+                "hits": tuned,
                 "report": report,
                 "final": final,
             }
 
-    def _seconds_left(self, running, files, done, tune) -> float | None:
+    def _seconds_left(self, tuned) -> float | None:
         """Measured from the progress made since this job started."""
-        points = []
-        if running == "pool":
-            total, at = REQUESTS, done
-            for file in reversed(files):
-                points.append((file.stat().st_mtime, at))
-                at -= self._requests_in(file)
-        elif running == "tune" and tune:
-            total = tune["steps"]
-            points = [(row["time"], row["step"]) for row in reversed(tune["log"])]
-        points = [p for p in points if p[0] > self.began]
-        if len(points) < 2:
+        log = [row for row in (tuned or {}).get("log", []) if row["time"] > self.began]
+        if len(log) < 2:
             return None
-        (last, now), (first, before) = points[0], points[-1]
-        return (last - first) / (now - before) * (total - now)
-
-    def _heard(self, which: str) -> dict:
-        pairs = _read(self.out / SETS[which][0])
-        done = {row["id"] for row in self.choices(which)}
-        return {"done": len(done), "total": len(pairs) if pairs else PAIRS}
+        pace = (log[-1]["time"] - log[0]["time"]) / log[-1]["step"]
+        return pace * (tuned["steps"] - log[-1]["step"])
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -174,13 +136,18 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self._send((HERE / name).read_bytes(), kind)
         if path == "/local/state":
             return self._json(self.studio.state())
-        if path.startswith("/local/pairs/") and (which := path.rpartition("/")[2]) in SETS:
+        if path == "/local/hit":
+            query = parse_qs(urlsplit(self.path).query)
+            game, tune = (query.get(name, [""])[0] for name in ("game", "tune"))
+            notes = hits.play_hit(self.studio.data, game, tune)
+            return self._json(notes) if notes else self.send_error(404)
+        if path == "/local/pairs":
             # Which model wrote what stays on this side, so the test is really blind.
             pairs = [
                 {"id": p["id"], "songs": [_playable(s) for s in p["songs"]]}
-                for p in self.studio.pairs(which)
+                for p in self.studio.pairs()
             ]
-            done = [row["id"] for row in self.studio.choices(which)]
+            done = [row["id"] for row in self.studio.choices()]
             return self._json({"pairs": pairs, "done": done})
         return super().do_GET()
 
@@ -192,9 +159,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         try:
             row = json.loads(self.rfile.read(min(1000, int(self.headers["Content-Length"]))))
             if self.path == "/local/choice":
-                fine = row["set"] in SETS and studio.choose(row["set"], row["id"], row["choice"])
+                fine = studio.choose(row["id"], row["choice"])
             elif self.path == "/local/start":
-                fine = row["job"] in JOBS and studio.start(row["job"], bool(row.get("fresh")))
+                fine = row["job"] in JOBS and studio.start(row["job"])
             elif self.path == "/local/stop":
                 studio.stop()
                 fine = True

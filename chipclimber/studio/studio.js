@@ -7,13 +7,14 @@ const $ = (id) => document.getElementById(id);
 const VOICE_COLORS = ["#f8b800", "#58d854", "#3cbcfc", "#f85898"];
 const REPORT = {
   "score": "Overall score", "  theme": "Bars that bring back a melody", "  motif": "Short figures that return", "score, weakest 10%": "Score of the weakest songs", "variety": "Variety between songs",
-  "copied phrases": "Copied melody", "key as asked": "Right key", "  stuck": "Stuck on a few notes", "  static": "Longest stretch without change",
+  "copied phrases": "Copied melody", "copied from the hits": "Copied from the hits", "key as asked": "Right key", "  stuck": "Stuck on a few notes", "  static": "Longest stretch without change",
 };
 const percent = (x) => `${Math.round(x * 100)}%`;
 
 let state = null, shown = null, connected = true;
 
-const learned = () => state.tune?.log.at(-1)?.step ?? 0;
+const tunes = () => state.hit_list.reduce((sum, [, names]) => sum + names.length, 0);
+const steps = () => state.hits?.log.at(-1)?.step ?? 0;
 
 function timeLeft() {
   if (state.seconds_left == null) return "Working out how long this takes...";
@@ -24,47 +25,27 @@ function timeLeft() {
 // Every step says whether it can be opened, whether it is finished, and what to show.
 const STEPS = [
   {
-    name: "Write songs", job: "pool",
+    name: "Greatest hits", job: "hits",
     open: () => true,
-    done: () => state.pool.done >= state.pool.total,
-    note: () => `${state.pool.done * state.pool.each} of ${state.pool.total * state.pool.each} songs`,
-    share: () => state.pool.done / state.pool.total,
-    text: () => (state.pool.done >= state.pool.total ? "All songs are written."
-      : `The model writes ${state.pool.each} songs for each of ${state.pool.total} requests, so the good ones can be told from the bad. You can start listening once ${state.pool.enough * state.pool.each} are ready.`),
-  },
-  {
-    name: "Listen and choose", set: "taste",
-    open: () => state.pool.done >= state.pool.enough,
-    done: () => state.taste.done >= state.taste.total,
-    note: () => `${state.taste.done} of ${state.taste.total} pairs`,
-    text: () => "Both songs were written for the same request. Choose the one you would rather hear again, and trust your first feeling.",
-    finished: () => "Thank you! Your choices now help decide what counts as a good song.",
-  },
-  {
-    name: "Learn", job: "tune",
-    open: () => state.pool.done >= state.pool.enough && state.taste.done > 0,
-    done: () => Boolean(state.tune?.finished),
-    note: () => (!state.tune ? "not started" : state.tune.finished ? "finished" : `${learned()} of ${state.tune.steps} steps`),
-    share: () => (state.tune ? learned() / state.tune.steps : 0),
-    text: () => {
-      if (!state.tune?.finished) return "The model learns to prefer the better songs, while practising on real ones so that it stays musical. The current model is kept.";
-      return state.tune.saved ? "Finished. The new model is saved next to the current one."
-        : "The model drifted too far from real music, so nothing was kept. More choices in step 2 may help.";
-    },
+    done: () => Boolean(state.hits?.finished),
+    note: () => (state.hits?.finished ? "finished" : state.running === "hits" ? `${steps()} of ${state.hits?.steps ?? 300} rounds` : "not started"),
+    share: () => (state.running === "hits" && state.hits ? steps() / state.hits.steps : 0),
+    text: () => (state.hits?.finished ? "Finished. The new model is saved next to the current one."
+      : `The model practises some more. Half of what it hears is now ${tunes()} of the best-loved tunes, and the rest comes from all its training songs. The current model is kept.`),
   },
   {
     name: "Compare", job: "compare",
-    open: () => Boolean(state.tune?.finished && state.tune.saved),
+    open: () => Boolean(state.hits?.finished),
     done: () => Boolean(state.report),
     note: () => (state.report ? "finished" : state.running === "compare" ? "a few minutes" : "not started"),
     text: () => (state.report ? "Averages over 120 new songs from each model, for the same requests." : "The old and the new model write songs for the same new requests, and both are measured."),
   },
   {
-    name: "Blind final", set: "final",
+    name: "Blind final", listen: true,
     open: () => Boolean(state.report),
     done: () => Boolean(state.final?.tally),
     note: () => (state.final ? `${state.final.done} of ${state.final.total} pairs` : "not started"),
-    text: () => "One song is from the old model and one from the new. You will see which won when you have judged them all.",
+    text: () => "One song is from the old model and one from the new. Choose the one you would rather hear again. You will see which model won when you have judged them all.",
     finished: () => {
       const { old, new: fresh, same } = state.final.tally;
       return `You chose the new model ${fresh} times, the old one ${old} times, and heard no difference ${same} times. ${fresh - old >= 5 ? "The new model wins!" : old - fresh >= 5 ? "The old model wins, so it stays." : "That is too close to call, so the old model stays for now."}`;
@@ -79,18 +60,20 @@ function current() {
   return next >= 0 ? next : STEPS.findLastIndex((s) => s.open());
 }
 
+const WIDE = 60; // pixels per ledge
+
 function drawMountain() {
   const share = STEPS.map((s) => (s.done() ? 1 : s.share && s.open() ? s.share() : 0));
   const step = share.findIndex((x) => x < 1);
-  const climbed = step < 0 ? 5 : step + Math.min(0.75, share[step]);
+  const climbed = step < 0 ? STEPS.length : step + Math.min(0.75, share[step]);
   let svg = "";
-  for (let i = 0; i <= 5; i++) {
-    const x = i * 40, y = 52 - i * 7;
-    svg += `<rect x="${x}" y="${y}" width="40" height="${62 - y}" fill="#132056"/>`;
-    for (let b = 0; b < 5; b++) svg += `<rect x="${x + b * 8}" y="${y}" width="7" height="4" fill="${i <= climbed ? "#7fd4ff" : "#24357f"}"/>`;
+  for (let i = 0; i <= STEPS.length; i++) {
+    const x = i * WIDE, y = 52 - i * 11;
+    svg += `<rect x="${x}" y="${y}" width="${WIDE}" height="${62 - y}" fill="#132056"/>`;
+    for (let b = 0; b < 7; b++) svg += `<rect x="${x + b * 8}" y="${y}" width="7" height="4" fill="${i <= climbed ? "#7fd4ff" : "#24357f"}"/>`;
   }
-  svg += `<rect x="230" y="1" width="1" height="16" fill="#fcfcfc"/><rect x="231" y="1" width="8" height="6" fill="${climbed >= 5 ? "#58d854" : "#e45c10"}"/>`;
-  const x = Math.round(climbed * 40 + 1), y = 52 - Math.floor(climbed) * 7 - 13;
+  svg += `<rect x="230" y="1" width="1" height="16" fill="#fcfcfc"/><rect x="231" y="1" width="8" height="6" fill="${climbed >= STEPS.length ? "#58d854" : "#e45c10"}"/>`;
+  const x = Math.round(climbed * WIDE + 1), y = 52 - Math.floor(climbed) * 11 - 13;
   const colors = { ...SHARED, ...CLIMBERS[0] };
   STAND.forEach((row, r) => [...row].forEach((key, c) => {
     if (key !== ".") svg += `<rect x="${x + c}" y="${y + r}" width="1" height="1" fill="${colors[key]}"/>`;
@@ -137,21 +120,42 @@ function render() {
   });
 
   const problem = !connected ? "The studio has stopped. Start it again and this page continues by itself."
-    : state.failed ? `This step stopped unexpectedly (${state.failed.message}). Your progress is saved, so you can continue.` : "";
+    : state.failed ? `This step stopped unexpectedly (${state.failed.message}). You can start it again.` : "";
   $("problem").hidden = !problem;
   $("problem-text").textContent = problem;
   $("title").textContent = step.name;
   const waiting = step.job && !busy && !step.done() && state.running;
-  $("text").textContent = (step.set && step.done() ? step.finished() : step.text())
-    + (waiting ? " Another step is running, so wait for it or pause it first." : "");
+  $("text").textContent = (step.listen && step.done() ? step.finished() : step.text())
+    + (waiting ? " Another step is running, so wait for it or stop it first." : "");
 
-  $("work").hidden = !step.job || (!busy && (step.done() || !step.share?.()));
+  $("work").hidden = !busy;
   if (busy && !step.share) $("bar").removeAttribute("value");
   else $("bar").setAttribute("value", Math.round((step.share?.() ?? 0) * 100));
-  $("progress").textContent = !busy ? `Paused at ${step.note()}` : step.share ? `${step.note()}. ${timeLeft()}` : "Writing and measuring songs...";
+  $("progress").textContent = step.share ? `${step.note()}. ${timeLeft()}` : "Writing and measuring songs...";
 
-  $("listen").hidden = !step.set || step.done();
-  if (step.set && !step.done()) openSet(step.set); else closeSet();
+  $("listen").hidden = !step.listen || step.done();
+  if (step.listen && !step.done()) openPairs(); else closePairs();
+
+  $("hits").hidden = step.job !== "hits";
+  if ($("hits").hidden && hit !== null) silence();
+  if (!$("hits").hidden && !$("hits").dataset.filled) {
+    $("hits").dataset.filled = "yes";
+    $("hits").firstElementChild.textContent = `See and hear the ${tunes()} tunes`;
+    $("hits").querySelector("dl").append(...state.hit_list.flatMap(([game, names]) => {
+      const title = document.createElement("dt"), list = document.createElement("dd");
+      title.textContent = game;
+      list.append(...names.map((name) => {
+        const button = document.createElement("button"), at = jukebox.length;
+        button.type = "button";
+        button.textContent = name;
+        button.setAttribute("aria-pressed", "false");
+        button.onclick = () => (hit === at ? silence() : playHit(at));
+        jukebox.push({ game, name, button });
+        return button;
+      }));
+      return [title, list];
+    }));
+  }
 
   $("report").hidden = !(step.job === "compare" && state.report);
   if (!$("report").hidden) {
@@ -160,12 +164,11 @@ function render() {
   }
 
   $("go").hidden = $("again").hidden = true;
-  if (busy) setButton("go", "Pause", () => post("stop"));
-  else if (step.job && !step.done()) setButton("go", step.share?.() ? "Continue" : "Start", () => post("start", { job: step.job }), Boolean(state.running));
+  if (busy) setButton("go", "Stop", () => post("stop"));
+  else if (step.job && !step.done()) setButton("go", "Start", () => post("start", { job: step.job }), Boolean(state.running));
   else if (step.done() && next?.open()) setButton("go", `Next: ${next.name}`, () => go(at + 1));
-  if (step.job === "pool" && !step.done() && next.open()) setButton("again", `Go to: ${next.name}`, () => go(at + 1));
-  if (step.job === "tune" && step.done() && !state.running) {
-    setButton("again", "Learn again", () => confirm("Learn again from the start? This replaces the current result.") && post("start", { job: "tune", fresh: true }));
+  if (step.job === "hits" && step.done() && !state.running) {
+    setButton("again", "Start over", () => confirm("Start over? This replaces the new model and everything after it.") && post("start", { job: "hits" }));
   }
 }
 
@@ -184,13 +187,19 @@ async function post(action, body = {}) {
 }
 
 // Listening
-let openName = null, pairs = [], pair = 0, heard = new Set(), audio = null, source = null, playing = null, frame = 0;
+const jukebox = [];
+let hit = null;
+let listening = false, pairs = [], pair = 0, heard = new Set(), audio = null, source = null, playing = null, frame = 0;
 
 function silence() {
   cancelAnimationFrame(frame);
   if (source) { source.onended = null; source.stop(); }
-  source = playing = null;
+  source = playing = hit = null;
   for (const i of [0, 1]) $(`play${i}`).textContent = `Play ${"AB"[i]}`;
+  for (const { button } of jukebox) button.setAttribute("aria-pressed", "false");
+  $("jukebox").textContent = "Play all";
+  $("skip").hidden = true;
+  $("now").textContent = "Choose a tune to hear the original.";
 }
 
 function draw(index, share = 0) {
@@ -211,9 +220,50 @@ function play(index) {
   draw(0);
   draw(1);
   if (again) return;
+  const { step, notes } = pairs[pair].songs[index];
+  playing = index;
+  const length = sound(step, notes, () => { silence(); draw(index); });
+  const began = audio.currentTime;
+  const follow = () => {
+    draw(index, (audio.currentTime - began) / length);
+    frame = requestAnimationFrame(follow);
+  };
+  follow();
+  $(`play${index}`).textContent = `Stop ${"AB"[index]}`;
+  heard.add(index);
+  allow();
+}
+
+async function playHit(at) {
   audio ??= new AudioContext();
   audio.resume();
-  const { step, notes } = pairs[pair].songs[index];
+  silence();
+  hit = at;
+  shown = 0; // stay here when the tuning finishes in the meantime
+  const { game, name, button } = jukebox[at];
+  button.setAttribute("aria-pressed", "true");
+  $("jukebox").textContent = "Stop";
+  $("skip").hidden = false;
+  $("now").textContent = `Playing: ${name}, from ${game}`;
+  const query = new URLSearchParams({ game, tune: name });
+  const notes = await fetch(`/local/hit?${query}`).then((r) => (r.ok ? r.json() : null), () => null);
+  if (hit !== at) return;
+  if (!notes) {
+    silence();
+    $("now").textContent = `${name} could not be played.`;
+    return;
+  }
+  const most = 3 * 60 * 60; // three minutes of frames
+  // With a step of 2 the synth counts in frames, so the original timing is kept exactly.
+  sound(2, notes.filter((n) => n[1] < most), () => playHit((at + 1) % jukebox.length));
+}
+
+$("jukebox").onclick = () => (hit === null ? playHit(0) : silence());
+$("skip").onclick = () => playHit((hit + 1) % jukebox.length);
+
+function sound(step, notes, ended) {
+  audio ??= new AudioContext();
+  audio.resume();
   const synth = new Synth(audio.sampleRate, step);
   const bars = Array.from({ length: 1 + Math.max(...notes.map((n) => Math.floor(n[1] / 32))) }, () => []);
   for (const [voice, start, length, pitch, volume, duty, envelope] of notes) {
@@ -227,20 +277,11 @@ function play(index) {
     offset += part.length;
   }
   source = audio.createBufferSource();
-  playing = index;
   source.buffer = buffer;
   source.connect(audio.destination);
-  source.onended = () => { silence(); draw(index); };
+  source.onended = ended;
   source.start();
-  const began = audio.currentTime;
-  const follow = () => {
-    draw(index, (audio.currentTime - began) / buffer.duration);
-    frame = requestAnimationFrame(follow);
-  };
-  follow();
-  $(`play${index}`).textContent = `Stop ${"AB"[index]}`;
-  heard.add(index);
-  allow();
+  return buffer.duration;
 }
 
 function allow() {
@@ -258,15 +299,15 @@ function showPair() {
   allow();
 }
 
-async function openSet(name) {
-  if (openName === name) return;
-  openName = name;
+async function openPairs() {
+  if (listening) return;
+  listening = true;
   for (const id of ["play0", "play1", "pick0", "pick1", "same", "back"]) $(id).disabled = true;
-  $("pair").textContent = "Picking songs for you. The first time, this can take a minute.";
-  const data = await fetch(`/local/pairs/${name}`).then((r) => r.json()).catch(() => null);
-  if (openName !== name) return;
+  $("pair").textContent = "Loading the songs...";
+  const data = await fetch("/local/pairs").then((r) => r.json()).catch(() => null);
+  if (!listening) return;
   if (!data?.pairs.length) {
-    openName = null;
+    listening = false;
     $("pair").textContent = "The songs could not be loaded. Trying again...";
     setTimeout(render, 3000);
     return;
@@ -277,20 +318,20 @@ async function openSet(name) {
   showPair();
 }
 
-function closeSet() {
-  if (openName) silence();
-  openName = null;
+function closePairs() {
+  if (listening) silence();
+  listening = false;
 }
 
 async function choose(choice) {
   silence();
-  const saved = await post("choice", { set: openName, id: pairs[pair].id, choice });
+  const saved = await post("choice", { id: pairs[pair].id, choice });
   if (!saved) {
     $("pair").textContent = "That choice was not saved. Please try again.";
     return;
   }
   if (pair < pairs.length - 1) pair++;
-  if (openName) showPair();
+  if (listening) showPair();
 }
 
 for (const i of [0, 1]) {

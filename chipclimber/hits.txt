@@ -1,0 +1,45 @@
+# Tunes widely loved by NES players, for the "Greatest hits" step. A personal pick, so edit freely.
+# Game | tune; tune (names as on the collection page, spaces and punctuation do not matter)
+Balloon Fight | Balloon Trip (Bonus Stage)
+Batman: The Video Game | Stage 1, 5; Stage 2; Stage 3
+Batman: Return of the Joker | Gotham in Danger (Stage 1, 6); Dangerous Ways (Stage 3)
+Blaster Master | Area 1; Area 2
+Castlevania | Vampire Killer; Stalker; Wicked Child; Heart of Fire
+Castlevania III: Dracula's Curse | Beginning; Clockwork
+Contra | Jungle Battle (Stage 1, 7); Waterfall of Bloodshed (Stage 3)
+Crisis Force | Stage 1, 6
+Dr. Mario | Fever; Chill
+Dragon Warrior | Overture; Unknown World
+Dragon Warrior III | Adventure
+DuckTales | The Amazon; Transylvania; The Himalayas; The Moon
+Final Fantasy | Prelude; Opening Theme; Main Theme; Matoya's Cave; Airship; Battle
+Final Fantasy II | The Rebel Army; Main Theme
+Final Fantasy III | Eternal Wind; Crystal Cave; The Boundless Ocean
+Fire Emblem: Ankoku Ryu to Hikari no Tsurugi | Battle Map 1 (Player Side Attack)
+Ghosts 'n Goblins | Ground BGM (1, 2 Stage)
+Gradius | Challenger 1985
+Gradius II | Burning Heat (Stage 1)
+Hudson's Adventure Island | Jungle
+Ice Climber | Bonus Stage
+Journey to Silius | Title; Stage 1, Final Stage; Stage 2
+Kid Icarus | Title BGM; The Underworld; The Overworld
+Kirby's Adventure | Plains Level; Forest Level; Cloud Level; Black and White Plains Level
+Life Force | Power of Anger; Planet Ratis
+Mega Man | Cutman Stage; Fireman Stage; Elecman Stage
+Mega Man 2 | Metal Man Stage; Air Man Stage; Quick Man Stage; Crash Man Stage; Flash Man Stage; Dr. Wily Stage 1
+Mega Man 3 | Magnet Man Stage; Gemini Man Stage; Snake Man Stage; Spark Man Stage; Shadow Man Stage
+Mega Man 4 | Pharaoh Man Stage; Dive Man Stage; Dr. Cossack Stage 1
+Mega Man 5 | Gravity Man Stage
+Metroid | Title BGM; Brinstar; Norfair; Ending
+Mike Tyson's Punch-Out!! | Boxing; Training, Credits
+Mother | Pollyanna; Being Friends
+Ninja Gaiden | The Amazing Ryu; Like a Howling Gale; The Sanctuary of Shadows
+Rad Racer | BGM 1
+Super C | Jungle Juncture (Area 3)
+Super Mario Bros. | Running About; Underground; Swimming Around
+Tetris | Peddler; Technotris; Bradinsky; Kalinka; Troika
+The Goonies | The Goonies 'R' Good Enough
+The Goonies II | The Goonies 'R' Good Enough
+The Guardian Legend | Forest Area Corridor
+The Legend of Zelda | Title BGM; Overworld BGM; Underworld BGM
+Zelda II: The Adventure of Link | Overworld BGM; Temple BGM

@@ -27,6 +27,7 @@ Demo = "https://niclasko.github.io/chipclimber"
 packages = ["chipclimber", "chipclimber.studio"]
 
 [tool.setuptools.package-data]
+chipclimber = ["hits.txt"]
 "chipclimber.studio" = ["*.html", "*.css", "*.js", "*.txt"]
 
 [tool.ruff]
