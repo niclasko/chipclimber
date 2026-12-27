@@ -37,6 +37,8 @@ MEASURES = {
     "groove": "how much the rhythm of a bar matches the bar before",
 }
 _WIDTH_FLOOR = 0.05
+GOALS = ("theme", "motif")  # melodies that come back
+GOAL_WEIGHT = 5.0
 SPOILS = ("scrambled notes", "mixed songs", "one bar forever")
 
 
@@ -163,6 +165,9 @@ class Taste:
     def from_songs(cls, songs) -> Taste:
         table = np.array([m for m in map(measure, songs) if m is not None])
         taste = cls(*np.quantile(table, [0.2, 0.8], axis=0))
+        # Many real songs have no clear theme, but that is what we are after, so aim higher there.
+        goals = [list(MEASURES).index(name) for name in GOALS]
+        taste.low[goals] = np.quantile(table[:, goals], 0.4, axis=0)
         # Spoiled songs show which measures separate music from noise.
         rng = np.random.default_rng(1)
         some = [songs[i] for i in rng.permutation(len(songs))[:300]]
@@ -171,6 +176,7 @@ class Taste:
         taste.learn([pair for pair in pairs if pair[1] is not None])
         # Spoiled songs are not the only way to be dull, so every measure keeps a say.
         taste.weights = np.maximum(taste.weights, 0.5)
+        taste.weights[goals] = GOAL_WEIGHT
         return taste
 
     def points(self, values: np.ndarray) -> np.ndarray:
@@ -206,6 +212,15 @@ class Taste:
     def load(cls, path: Path) -> Taste:
         table = json.loads(path.read_text(encoding="utf-8"))
         return cls(*([table[k][m] for m in MEASURES] for k in ("low", "high", "weights")))
+
+
+def normal_taste(root: Path, out: Path) -> Taste:
+    """What is normal in real songs. Takes half a minute the first time, then comes from a file."""
+    path = out / "taste.json"
+    if not path.exists():
+        print("Learning what is normal in real songs...", flush=True)
+        Taste.from_songs(data.load_split(root, "train")).save(path)
+    return Taste.load(path)
 
 
 def agreement(taste: Taste, choices: list[tuple[np.ndarray, np.ndarray]]) -> float:

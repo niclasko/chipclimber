@@ -1,6 +1,6 @@
 """Command line: chipclimber prepare | train | generate | evaluate | export | words | collection | serve.
 
-To fine-tune on the model's own better songs: pool | listen | tune | compare.
+To fine-tune on the model's own better songs: studio, or its steps: pool | tune | compare.
 """
 
 from __future__ import annotations
@@ -114,20 +114,21 @@ def main() -> None:
     def improving(name: str, text: str) -> argparse.ArgumentParser:
         sub = command(name, text)
         sub.add_argument("--out", type=Path, default=Path("runs/prefer"))
+        sub.add_argument("--attached", type=int, metavar="PORT", help="stop when the studio stops")
         return sub
 
     p = improving("pool", "write and score many songs to learn from (continues if interrupted)")
     p.add_argument("--requests", type=int, default=500)
     p.add_argument("--each", type=int, default=8, help="songs per request")
 
-    p = improving("listen", "choose the better song of each pair in your browser")
-    p.add_argument("--pairs", type=int, default=24)
-    p.add_argument("--compare", action="store_true", help="old against new model, after compare")
+    p = improving("studio", "improve the model step by step in your browser")
     p.add_argument("--port", type=int, default=8010)
 
     p = improving("tune", "fine-tune towards the better songs")
     p.add_argument("--steps", type=int, default=600)
     p.add_argument("--lr", type=float, default=1e-5)
+
+    p.add_argument("--fresh", action="store_true", help="start over instead of continuing")
 
     improving("compare", "measure the old and the tuned model on fresh requests")
 
@@ -205,68 +206,73 @@ def main() -> None:
         handler = functools.partial(_Handler, directory="docs")
         print(f"Open http://localhost:{args.port} (Ctrl+C to stop)")
         http.server.ThreadingHTTPServer(("127.0.0.1", args.port), handler).serve_forever()
-    elif args.command in ("pool", "listen", "tune", "compare"):
+    elif args.command in ("studio", "pool", "tune", "compare"):
         _improve(args)
 
 
-def _improve(args) -> None:
-    from . import prefer
-    from .data import load_split
-    from .taste import Taste, agreement, check
+def _end_with_studio(port: int) -> None:
+    """Leave soon after the studio on this port is gone, so no job keeps running unseen."""
+    import os
+    import socket
+    import threading
+    import time
 
-    out, tuned = args.out, args.out / "best.pt"
-    pairs_file, choices_file = out / "pairs.json", out / "choices.jsonl"
-    if args.command == "listen" and args.compare:
-        pairs_file, choices_file = out / "compare.json", out / "compare_choices.jsonl"
-    if not (out / "taste.json").exists():
-        print("Learning what is normal in real songs...", flush=True)
-        Taste.from_songs(load_split(args.data, "train")).save(out / "taste.json")
-    taste = Taste.load(out / "taste.json")
+    def watch():
+        misses = 0
+        while misses < 3:
+            time.sleep(2)
+            try:
+                socket.create_connection(("127.0.0.1", port), timeout=5).close()
+                misses = 0
+            except OSError:
+                misses += 1
+        os._exit(1)
+
+    threading.Thread(target=watch, daemon=True).start()
+
+
+def _improve(args) -> None:
+    if args.attached:
+        _end_with_studio(args.attached)
+    from . import prefer
+    from .taste import Taste, agreement, check, normal_taste
+
+    out = args.out
+    if args.command == "studio":
+        from .studio import run
+
+        return run(args.data, args.checkpoint, out, args.port)
+    taste = normal_taste(args.data, out)
 
     if args.command == "pool":
         for how, share in check(args.data, taste).items():
             print(f"real songs beat {how}: {share:.0%}")
         prefer.make_pool(args.data, args.checkpoint, out, args.requests, args.each)
-    elif args.command == "listen":
-        from .listen import listen_server
-
-        if not pairs_file.exists():
-            if args.compare:
-                raise SystemExit("Run `chipclimber compare` first.")
-            pairs = prefer.listening_pairs(prefer.read_pool(out), taste, args.pairs)
-            if not pairs:
-                raise SystemExit("Run `chipclimber pool` first.")
-            pairs_file.write_text(json.dumps(pairs), encoding="utf-8")
-        pairs = json.loads(pairs_file.read_text(encoding="utf-8"))
-        server = listen_server(pairs, choices_file, args.port)
-        print(f"Open http://localhost:{args.port} (Ctrl+C when you are done)", flush=True)
-        try:
-            server.serve_forever()
-        except KeyboardInterrupt:
-            pass
-        if args.compare:
-            print(prefer.tally(pairs, prefer.read_lines(choices_file)))
     elif args.command == "tune":
-        if pairs_file.exists():
-            pairs = json.loads(pairs_file.read_text(encoding="utf-8"))
-            choices = prefer.heard(pairs, prefer.read_lines(choices_file))
+        kept = out / "training.json"
+        if args.fresh or not (out / "resume.pt").exists() or not kept.exists():
+            for name in ("tune.json", "resume.pt", "best.pt", "compare.json", "report.json"):
+                (out / name).unlink(missing_ok=True)
+            choices = prefer.all_choices(out)
             if choices:
                 share = agreement(taste, choices)
                 print(f"The score agrees with {share:.0%} of your {len(choices)} choices")
                 taste.learn(choices)
-                taste.save(out / "my_taste.json")
-        pairs = prefer.training_pairs(prefer.read_pool(out), taste)
-        if len(pairs) < 20:
-            raise SystemExit(f"Only {len(pairs)} usable pairs. Run `chipclimber pool` first.")
-        saved = prefer.tune(args.data, args.checkpoint, tuned, pairs, args.steps, lr=args.lr)
+            taste.save(out / "my_taste.json")
+            pairs = prefer.training_pairs(prefer.read_pool(out), taste)
+            if len(pairs) < 20:
+                raise SystemExit(f"Only {len(pairs)} usable pairs. Run `chipclimber pool` first.")
+            prefer.write_json(kept, pairs)
+        pairs = json.loads(kept.read_text(encoding="utf-8"))
+        saved = prefer.tune(
+            args.data, args.checkpoint, out / "best.pt", pairs, args.steps, lr=args.lr
+        )
         print(f"Saved to {saved}" if saved else "No step was good enough to keep")
     else:
-        mine = out / "my_taste.json"
-        taste = Taste.load(mine) if mine.exists() else taste
-        report = prefer.compare(args.data, args.checkpoint, tuned, out, taste)
+        taste = Taste.load(out / "my_taste.json")
+        report = prefer.compare(args.data, args.checkpoint, out / "best.pt", out, taste)
         for name in report["old"]:
             print(f"{name:28s} old {report['old'][name]:.3f}  new {report['new'][name]:.3f}")
-        print("Now listen blind: chipclimber listen --compare")
 
 
 if __name__ == "__main__":

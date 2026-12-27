@@ -24,10 +24,10 @@ Repository = "https://github.com/niclasko/chipclimber"
 Demo = "https://niclasko.github.io/chipclimber"
 
 [tool.setuptools]
-packages = ["chipclimber"]
+packages = ["chipclimber", "chipclimber.studio"]
 
 [tool.setuptools.package-data]
-chipclimber = ["listen.html"]
+"chipclimber.studio" = ["*.html", "*.css", "*.js", "*.txt"]
 
 [tool.ruff]
 line-length = 100

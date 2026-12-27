@@ -1,0 +1,133 @@
+@font-face {
+  font-family: "Press Start 2P";
+  src: url("/font.woff2") format("woff2");
+}
+
+:root {
+  --night: #05051c;
+  --panel: #0c1445;
+  --ink: #e9edff;
+  --soft: #b9c4f0;
+  --ice: #7fd4ff;
+  --gold: #f8b800;
+  --pixel: "Press Start 2P", monospace;
+
+  /* Fluent's own design tokens, set to the game's palette. */
+  --fontFamilyBase: var(--pixel);
+  --fontSizeBase300: 11px;
+  --lineHeightBase300: 18px;
+  --fontWeightSemibold: 400;
+  --fontWeightRegular: 400;
+  --borderRadiusMedium: 0;
+  --borderRadiusNone: 0;
+  --strokeWidthThin: 0;
+  --strokeWidthThick: 3px;
+  --spacingHorizontalM: 16px;
+  --durationFaster: 0s;
+  --colorBrandBackground: #b84300;
+  --colorBrandBackgroundHover: #cf5208;
+  --colorBrandBackgroundPressed: #8f3400;
+  --colorCompoundBrandBackground: var(--gold);
+  --colorNeutralForegroundOnBrand: #fff;
+  --colorNeutralBackground1: #1b2f7d;
+  --colorNeutralBackground1Hover: #27419f;
+  --colorNeutralBackground1Pressed: #14205a;
+  --colorNeutralBackground6: #1b2f7d;
+  --colorNeutralBackgroundDisabled: #10184a;
+  --colorNeutralForegroundDisabled: #8792c9;
+  --colorNeutralForeground1: #fff;
+  --colorNeutralForeground1Hover: #fff;
+  --colorNeutralForeground1Pressed: #fff;
+  --colorNeutralForeground2: var(--ice);
+  --colorNeutralForeground2Hover: var(--gold);
+  --colorNeutralForeground2Pressed: var(--gold);
+  --colorNeutralForeground2BrandHover: var(--gold);
+  --colorNeutralForeground2BrandPressed: var(--gold);
+  --colorSubtleBackground: transparent;
+  --colorSubtleBackgroundHover: #14205a;
+  --colorSubtleBackgroundPressed: #0c1445;
+  --colorTransparentBackground: transparent;
+  --colorTransparentStroke: transparent;
+  --colorStrokeFocus2: var(--gold);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0 auto;
+  padding: 28px 24px 40px;
+  max-width: 1080px;
+  background: var(--night);
+  color: var(--ink);
+  font: 16px/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+
+h1 {
+  margin: 0 0 16px;
+  font: 400 clamp(20px, 4vw, 34px)/1.3 var(--pixel);
+  color: var(--gold);
+  text-shadow: 0 0.09em 0 #e45c10, 0 0.18em 0 #7a1f08;
+}
+header p { margin: 0; color: var(--soft); }
+h2 { margin: 0 0 14px; font: 400 18px/1.6 var(--pixel); color: #fff; }
+h3 { margin: 0; font: 400 16px/1.4 var(--pixel); color: var(--gold); }
+p { margin: 0 0 18px; max-width: 62ch; }
+
+#mountain { display: block; width: 100%; margin: 12px 0 28px; shape-rendering: crispEdges; }
+
+.layout { display: grid; grid-template-columns: 270px 1fr; gap: 28px; align-items: start; }
+
+ol { margin: 0; padding: 0; list-style: none; }
+#steps button {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 12px;
+  align-items: center;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 11px/1.7 var(--pixel);
+  text-align: left;
+  cursor: pointer;
+}
+#steps button:hover:enabled { background: #10184a; }
+#steps button:focus-visible { outline: 3px solid var(--gold); }
+#steps button:disabled { color: #8792c9; cursor: default; }
+#steps button[aria-current] { background: var(--panel); }
+#steps small { display: block; color: var(--soft); font: 13px/1.4 ui-monospace, Consolas, monospace; }
+#steps i { width: 18px; height: 18px; background: #24357f; }
+#steps .done i { background: #58d854; box-shadow: inset -4px -4px 0 #00a844; }
+#steps .busy i { background: var(--gold); animation: blink 1s steps(2, jump-none) infinite; }
+@keyframes blink { to { opacity: 0.3; } }
+
+main { min-width: 0; padding: 28px; background: var(--panel); }
+
+fluent-button { min-height: 48px; box-shadow: inset -3px -3px 0 rgb(0 0 0 / 40%), inset 3px 3px 0 rgb(255 255 255 / 22%); }
+fluent-button[appearance="subtle"], fluent-button:state(disabled) { box-shadow: none; }
+fluent-button:focus-visible { box-shadow: 0 0 0 3px var(--gold); }
+fluent-progress-bar { height: 20px; }
+fluent-message-bar { display: block; margin-bottom: 22px; padding: 14px; background: #5c1024; color: #fff; }
+
+#progress { margin: 12px 0 22px; color: var(--soft); }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.songs { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 22px; }
+.songs section { display: grid; gap: 12px; min-width: 0; }
+canvas { display: block; width: 100%; background: var(--night); image-rendering: pixelated; }
+#pair { margin-bottom: 12px; color: var(--ice); }
+
+table { width: 100%; margin: 0 0 24px; border-collapse: collapse; }
+th, td { padding: 10px 12px 10px 0; border-bottom: 3px dotted #24357f; text-align: right; font-weight: 400; }
+th:first-child { text-align: left; }
+thead th { color: var(--ice); }
+
+footer { margin-top: 28px; font-size: 14px; color: var(--soft); }
+
+@media (max-width: 800px) {
+  .layout { grid-template-columns: 1fr; gap: 20px; }
+  main { order: -1; padding: 20px; }
+}
+@media (max-width: 520px) { .songs { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { #steps .busy i { animation: none; } }

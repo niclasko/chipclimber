@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import itertools
 import json
 import time
 from collections import defaultdict
@@ -49,6 +50,14 @@ def copied_share(song: list[int], known: set[tuple]) -> float:
     return len(phrases & known) / len(phrases) if phrases else 0.0
 
 
+def write_json(path: Path, value) -> None:
+    """All or nothing, so a sudden stop never leaves half a file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_suffix(".part")
+    partial.write_text(json.dumps(value), encoding="utf-8")
+    partial.replace(path)
+
+
 def read_lines(path: Path) -> list[dict]:
     if not path.exists():
         return []
@@ -82,9 +91,7 @@ def make_pool(root: Path, checkpoint: Path, out: Path, count: int, each: int, se
             }
             for i, song in enumerate(songs)
         ]
-        partial = folder / f"{done:05d}.part"
-        partial.write_text(json.dumps(rows), encoding="utf-8")
-        partial.replace(partial.with_suffix(".json"))  # a sudden stop never leaves half a file
+        write_json(folder / f"{done:05d}.json", rows)
         done += len(part)
         pace = (time.time() - start) / (done - first)
         print(f"{done}/{count} requests, {pace * (count - done) / 60:.0f} min left", flush=True)
@@ -131,8 +138,15 @@ def heard(pairs: list[dict], choices: list[dict]) -> list[tuple[np.ndarray, np.n
     return found
 
 
+def all_choices(out: Path) -> list[tuple[np.ndarray, np.ndarray]]:
+    if not (out / "pairs.json").exists():
+        return []
+    pairs = json.loads((out / "pairs.json").read_text(encoding="utf-8"))
+    return heard(pairs, read_lines(out / "choices.jsonl"))
+
+
 def training_pairs(rows: list[dict], taste: Taste, least_gap: float = 0.1) -> list[tuple]:
-    """(controls, better, worse) for each request, at most two, skipping copies and close calls."""
+    """(controls, better, worse) for each request, at most four, skipping copies and close calls."""
     pairs = []
     for group in by_request(rows):
         for row in group:
@@ -140,7 +154,7 @@ def training_pairs(rows: list[dict], taste: Taste, least_gap: float = 0.1) -> li
             row["obeys"] = obedience(row["controls"], row["song"])
         ranked = sorted(group, key=lambda row: -row["score"])
         good = [row for row in ranked if row["copied"] <= MOST_COPIED]
-        for better, worse in zip(good[:2], ranked[:-3:-1]):
+        for better, worse in itertools.product(good[:2], ranked[-2:]):
             # A nicer song that ignores the request would teach the model to stop listening.
             if (
                 better["score"] - worse["score"] >= least_gap
@@ -206,25 +220,37 @@ def tune(
     """Direct preference optimization, kept close to real music by ordinary training on real songs.
 
     Stops when the loss on unseen games has risen by `most_drift`, and keeps the best step before.
+    Progress is saved at every check, and an interrupted run continues from the last one.
     """
     device = pick_device()
-    torch.manual_seed(seed)
-    rng = np.random.default_rng(seed)
+    status_file, snapshot = target.with_name("tune.json"), target.with_name("resume.pt")
+    status = json.loads(status_file.read_text(encoding="utf-8")) if status_file.exists() else {}
+    unfinished = snapshot.exists() and not status.get("finished", True)
     model = load(checkpoint, device)
     frozen = copy.deepcopy(model).requires_grad_(False)
-    pairs = [pairs[i] for i in rng.permutation(len(pairs))]
+    pairs = [pairs[i] for i in np.random.default_rng(seed).permutation(len(pairs))]
     held = max(1, min(64, len(pairs) // 10))
     kept, pairs = pairs[:held], pairs[held:]
     context = model.config.context
     valid = held_out_rows(root, "valid", context, device)
-    real = data.Batches(data.load_split(root, "train"), context, batch, seed)
     base = validate(model, valid)
     model.eval()  # dropout would blur the comparison with the frozen copy
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0)
     print(f"{len(pairs)} pairs to learn from, {held} kept aside, starting loss {base:.4f}")
 
-    log, best, saved = [], -np.inf, None
-    for step in range(1, steps + 1):
+    log, best, done, saved = [], -np.inf, 0, False
+    if unfinished:
+        state = torch.load(snapshot, map_location=device, weights_only=True)
+        model.load_state_dict(state["model"])
+        optimizer.load_state_dict(state["optimizer"])
+        log, best, done, saved = status["log"], state["best"], state["step"], state["saved"]
+        log = [row for row in log if row["step"] <= done]
+        print(f"Continuing after step {done}", flush=True)
+    status = {"steps": steps, "pairs": len(pairs), "log": log, "finished": False, "saved": saved}
+    write_json(status_file, status)
+    rng = np.random.default_rng([seed, done])
+    real = data.Batches(data.load_split(root, "train"), context, batch, [seed, done])
+    for step in range(done + 1, steps + 1):
         chosen = [pairs[i] for i in rng.integers(len(pairs), size=batch)]
         # Generation compares predictions with and without labels, so both must improve.
         gain = margins(model, frozen, chosen, rng.random(batch) < 0.4, device)
@@ -246,21 +272,29 @@ def tune(
         score = F.logsigmoid(beta * gains).mean().item()
         drift = validate(model, valid) - base
         model.eval()
-        log.append({"step": step, "agrees": (gains > 0).float().mean().item(), "drift": drift})
+        agrees = (gains > 0).float().mean().item()
+        log.append({"step": step, "agrees": agrees, "drift": drift, "time": time.time()})
         fine = drift <= most_drift
         if fine and score > best:
-            best, saved = score, target
+            best, saved = score, True
             save(model, target, step=step, valid=base + drift)
         print(
             f"step {step:4d}  prefers the better song {log[-1]['agrees']:.0%}  "
             f"loss on unseen games {drift:+.4f}{'  *' if saved and score == best else ''}",
             flush=True,
         )
+        state = {"model": model.state_dict(), "optimizer": optimizer.state_dict()}
+        state |= {"best": best, "step": step, "saved": saved}
+        torch.save(state, snapshot.with_suffix(".tmp"))
+        snapshot.with_suffix(".tmp").replace(snapshot)
+        status["saved"] = saved
+        write_json(status_file, status)
         if not fine:
             print("Stopped: drifting too far from real music")
             break
-    target.with_suffix(".json").write_text(json.dumps(log, indent=1), encoding="utf-8")
-    return saved
+    write_json(status_file, status | {"finished": True})
+    snapshot.unlink(missing_ok=True)
+    return target if saved else None
 
 
 def variety(groups: list[list[list[int]]]) -> float:
@@ -309,15 +343,16 @@ def compare(
             ),
             **{f"  {m}": v for m, v in zip(MEASURES, usable.mean(0))},
         }
+        report[name] = {k: float(v) for k, v in report[name].items()}
     rng = np.random.default_rng(0)
     pairs = []
     for i, at in enumerate(rng.permutation(len(controls))[:16]):
         order = [str(n) for n in rng.permutation(["old", "new"])]
         songs = [written[name][at] for name in order]
         pairs.append({"id": i, "controls": controls[at], "songs": songs, "models": order})
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "compare.json").write_text(json.dumps(pairs), encoding="utf-8")
     (out / "compare_choices.jsonl").unlink(missing_ok=True)
+    write_json(out / "compare.json", pairs)
+    write_json(out / "report.json", report)
     return report
 
 

@@ -7,10 +7,10 @@ import numpy as np
 import pytest
 import torch
 
-from chipclimber import prefer
+from chipclimber import data, prefer
 from chipclimber import tokenizer as tk
-from chipclimber.listen import listen_server
-from chipclimber.model import ChipClimber, ModelConfig
+from chipclimber.model import ChipClimber, ModelConfig, save
+from chipclimber.studio import Studio, serve
 from chipclimber.taste import BAR, MEASURES, Taste, measure
 
 
@@ -55,6 +55,19 @@ def test_points_are_lost_on_both_sides_and_choices_move_the_right_weight():
     assert taste.weights.argmax() == 2
 
 
+def test_returning_melody_beats_both_wandering_and_looping():
+    rng = np.random.default_rng(0)
+    phrases = rng.integers(55, 75, (4, 32)).tolist()
+
+    def pick(order):
+        return tune_of(lambda i: phrases[order[i // 32]][i % 32])
+
+    taste = Taste.from_songs([pick(o) for o in ([0, 1, 0, 1], [0, 0, 1, 0], [0, 1, 2, 0])] * 3)
+    theme = taste.score(measure(pick([0, 1, 1, 0])))
+    assert theme > taste.score(measure(tune_of(lambda i: int(rng.integers(55, 75)))))
+    assert theme > taste.score(measure(tune_of(lambda i: THEME[i % 8])))
+
+
 def test_unfinished_pool_file_is_ignored(tmp_path):
     folder = tmp_path / "pool"
     folder.mkdir()
@@ -82,31 +95,73 @@ def test_preference_step_raises_the_better_song_and_ignores_padding():
     assert prefer.margins(model, frozen, pairs, hide, device).item() > 0
 
 
-def test_listening_page_is_blind_and_saves_only_valid_choices(tmp_path):
+def test_interrupted_tuning_continues(tmp_path, monkeypatch):
+    torch.manual_seed(0)
+    config = ModelConfig(vocab=len(tk.VOCAB), context=300, dim=32, layers=1, heads=2, hidden=48)
+    save(ChipClimber(config), tmp_path / "old.pt")
+    songs = [np.array(tune_of(lambda i, k=k: THEME[(i + k) % 8], 8)) for k in range(4)]
+    monkeypatch.setattr(data, "load_split", lambda root, split: songs)
+    monkeypatch.setattr(prefer, "pick_device", lambda: torch.device("cpu"))
+    better, worse = tune_of(lambda i: THEME[i % 8], 6), tune_of(lambda i: 60, 6)
+    pairs = [({"key": "0_major", "tempo": "8", "length": "long"}, better, worse)] * 12
+    target = tmp_path / "best.pt"
+
+    def run(steps):
+        return prefer.tune(
+            tmp_path, tmp_path / "old.pt", target, pairs, steps, batch=2, lr=1e-3, every=2
+        )
+
+    write, calls = prefer.write_json, []
+
+    def power_cut(path, value):
+        write(path, value)
+        calls.append(path)
+        if len(calls) == 3:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(prefer, "write_json", power_cut)
+    with pytest.raises(KeyboardInterrupt):
+        run(6)
+    monkeypatch.setattr(prefer, "write_json", write)
+    assert run(6) == target
+    status = json.loads((tmp_path / "tune.json").read_text(encoding="utf-8"))
+    assert [row["step"] for row in status["log"]] == [2, 4, 6] and status["finished"]
+    assert not (tmp_path / "resume.pt").exists()
+
+
+def test_studio_is_blind_and_accepts_only_valid_local_requests(tmp_path):
     song = tune_of(lambda i: THEME[i % 8])
     pairs = [{"id": 0, "controls": {}, "songs": [song, song], "models": ["old", "new"]}]
-    choices = tmp_path / "choices.jsonl"
-    server = listen_server(pairs, choices, 0)
+    prefer.write_json(tmp_path / "compare.json", pairs)
+    prefer.write_json(tmp_path / "report.json", {"old": {}, "new": {}})
+    server = serve(Studio(tmp_path, tmp_path / "none.pt", tmp_path), 0)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    base = f"http://127.0.0.1:{server.server_port}"
+    base = f"http://127.0.0.1:{server.server_port}/local"
 
-    def post(row, kind="application/json"):
+    def ask(path, row=None, **headers):
+        body = None if row is None else json.dumps(row).encode()
+        headers = {k.replace("_", "-"): v for k, v in headers.items()}
         request = urllib.request.Request(
-            base + "/local/choice", json.dumps(row).encode(), {"Content-Type": kind}
+            f"{base}/{path}", body, {"Content-Type": "application/json", **headers}
         )
         try:
-            return urllib.request.urlopen(request).status
+            with urllib.request.urlopen(request) as response:
+                return response.status, response.read().decode()
         except urllib.error.HTTPError as error:
-            return error.code
+            return error.code, ""
 
+    choice = {"set": "final", "id": 0, "choice": 1}
     try:
-        text = urllib.request.urlopen(base + "/local/pairs").read().decode()
-        assert "models" not in text and "old" not in text
-        assert post({"id": 0, "choice": 1}) == 200
-        assert post({"id": 9, "choice": 1}) == 400
-        assert post({"id": 0, "choice": 1}, "text/plain") == 404
+        assert "models" not in ask("pairs/final")[1] and '"old"' not in ask("pairs/final")[1]
+        assert "tally" not in json.loads(ask("state")[1])["final"]
+        assert ask("choice", choice | {"id": 9})[0] == 400
+        assert ask("choice", choice | {"choice": True})[0] == 400
+        assert ask("choice", choice, Content_Type="text/plain")[0] == 403
+        assert ask("state", Host="evil.example:80")[0] == 403
+        assert ask("start", {"job": "serve"})[0] == 400
+        status, answer = ask("choice", choice)
+        assert status == 200
+        assert json.loads(answer)["final"]["tally"] == {"old": 0, "new": 1, "same": 0}
     finally:
         server.shutdown()
         server.server_close()
-    assert prefer.read_lines(choices) == [{"id": 0, "choice": 1}]
-    assert prefer.tally(pairs, prefer.read_lines(choices)) == {"old": 0, "new": 1, "same": 0}

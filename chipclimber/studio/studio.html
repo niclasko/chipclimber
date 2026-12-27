@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chipclimber Studio</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/studio.css">
+  <script type="module" src="/studio.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Chipclimber Studio</h1>
+    <p>Teach the model your taste. Everything stays on this computer.</p>
+  </header>
+  <svg id="mountain" viewBox="0 0 240 62" aria-hidden="true"></svg>
+  <div class="layout">
+    <nav aria-label="Steps"><ol id="steps"></ol></nav>
+    <main>
+      <fluent-message-bar id="problem" intent="error" hidden><span id="problem-text"></span></fluent-message-bar>
+      <h2 id="title">Loading</h2>
+      <p id="text"></p>
+      <div id="work" hidden>
+        <fluent-progress-bar id="bar" thickness="large" shape="square" min="0" max="100" value="0" aria-label="Progress"></fluent-progress-bar>
+        <p id="progress" role="status"></p>
+      </div>
+      <div id="listen" hidden>
+        <p id="pair" role="status"></p>
+        <div class="songs">
+          <section aria-label="Song A">
+            <h3>A</h3>
+            <canvas id="view0" width="256" height="72" aria-hidden="true"></canvas>
+            <fluent-button id="play0">Play A</fluent-button>
+            <fluent-button id="pick0" appearance="primary">A is better</fluent-button>
+          </section>
+          <section aria-label="Song B">
+            <h3>B</h3>
+            <canvas id="view1" width="256" height="72" aria-hidden="true"></canvas>
+            <fluent-button id="play1">Play B</fluent-button>
+            <fluent-button id="pick1" appearance="primary">B is better</fluent-button>
+          </section>
+        </div>
+        <div class="actions">
+          <fluent-button id="same">No difference</fluent-button>
+          <fluent-button id="back" appearance="subtle">Previous pair</fluent-button>
+        </div>
+      </div>
+      <table id="report" hidden></table>
+      <div class="actions">
+        <fluent-button id="go" appearance="primary" hidden></fluent-button>
+        <fluent-button id="again" appearance="subtle" hidden></fluent-button>
+      </div>
+    </main>
+  </div>
+  <footer>Progress is saved as you go. You can close this or switch off the computer at any time and continue later.</footer>
+</body>
+</html>
