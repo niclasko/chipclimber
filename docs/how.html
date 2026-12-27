@@ -173,6 +173,23 @@
     </section>
 
     <section>
+      <h2><span>Side quest</span> What did not work</h2>
+      <p>Good tunes come back to their theme. In real songs, 41% of the bars bring back an earlier melody. In ours, only 21% do. We tried five ways to close that gap:</p>
+      <table>
+        <tr><th>Learn from its own best songs, picked by a score and by ear</th><td>No more themes than before</td></tr>
+        <tr><th>Practise more on 102 of the best-loved tunes</th><td>Better score, but no clear winner in a blind test: 8 votes for the new model, 5 for the old, 3 ties</td></tr>
+        <tr><th>Draw the notes less boldly</th><td>Themes at 41%, but two to three times as many songs stuck in a loop</td></tr>
+        <tr><th>Add a label for returning themes</th><td>Hardly any effect</td></tr>
+        <tr><th>Number the bars</th><td>No effect</td></tr>
+      </table>
+      <p>So the model you hear is still the original. Two lessons: a score can rise without the music getting clearly better, so always listen blind. And small tweaks may not be enough. Our best guess is that 3,061 songs are too few to learn how a whole song is built.</p>
+      <details>
+        <summary>Exact settings</summary>
+        <p>A bar brings back a melody to the degree that its pulse notes match its most similar earlier bar, averaged over the first 16 bars. We compared 80 to 120 songs per model, written for the same requests. The first try used 4,000 songs and 24 listening choices, with direct preference optimization for 600 steps. The hits made up half of each batch for 300 steps, with a step size of 3 · 10⁻⁴. Less boldly means a temperature of 1.0 instead of 1.1. The label and the bar numbers got only 600 extra steps each, about 5 minutes, so a full training run might still do more with them. You can repeat the test with the hits yourself: <code>chipclimber studio</code>.</p>
+      </details>
+    </section>
+
+    <section>
       <h2><span>Bonus</span> Your turn</h2>
       <p>Install <a href="https://pytorch.org/get-started/locally/">PyTorch</a>, then:</p>
       <pre><code>git clone https://github.com/niclasko/chipclimber
