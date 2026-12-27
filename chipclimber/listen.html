@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Which song is better?</title>
+  <link rel="stylesheet" href="/how.css">
+  <style>
+    .row { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0; }
+    .row button { flex: 1 1 140px; min-height: 56px; }
+    button:disabled { opacity: 0.4; cursor: default; }
+    button[aria-pressed="true"] { outline: 4px solid #fcfcfc; }
+    progress { width: 100%; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Which song is better?</h1>
+    <p>Both songs were written for the same request. Listen to each for a while, then choose the one you would rather hear again. Trust your first feeling.</p>
+  </header>
+  <main>
+    <p id="status" role="status">Loading...</p>
+    <progress id="progress" value="0" max="1" aria-label="Pairs done"></progress>
+    <div id="round" hidden>
+      <div class="row">
+        <button type="button" id="play0" aria-pressed="false">Play A</button>
+        <button type="button" id="play1" aria-pressed="false">Play B</button>
+        <button type="button" id="stop">Stop</button>
+      </div>
+      <div class="row">
+        <button type="button" id="pick0">A is better</button>
+        <button type="button" id="pick1">B is better</button>
+        <button type="button" id="same">No difference</button>
+      </div>
+      <button type="button" id="back">Previous pair</button>
+    </div>
+  </main>
+  <script type="module">
+    import { Synth } from "/synth.js";
+    const $ = (id) => document.getElementById(id);
+    let pairs = [], at = 0, audio = null, source = null, heard = new Set();
+
+    function stop() {
+      if (source) { source.onended = null; source.stop(); }
+      source = null;
+      for (const i of [0, 1]) $(`play${i}`).setAttribute("aria-pressed", "false");
+    }
+
+    function play(index) {
+      stop();
+      audio ??= new AudioContext();
+      audio.resume();
+      const { step, notes } = pairs[at].songs[index];
+      const synth = new Synth(audio.sampleRate, step);
+      const bars = Array.from({ length: 1 + Math.max(...notes.map((n) => Math.floor(n[1] / 32))) }, () => []);
+      for (const [voice, start, length, pitch, volume, duty, envelope] of notes) {
+        bars[Math.floor(start / 32)].push({ voice, start: start % 32, length, pitch, volume, duty, envelope });
+      }
+      const parts = bars.map((bar) => synth.renderBar(bar));
+      const buffer = audio.createBuffer(1, parts.reduce((sum, p) => sum + p.length, 0), audio.sampleRate);
+      let offset = 0;
+      for (const part of parts) { buffer.copyToChannel(part, 0, offset); offset += part.length; }
+      source = audio.createBufferSource();
+      source.buffer = buffer;
+      source.connect(audio.destination);
+      source.onended = stop;
+      source.start();
+      $(`play${index}`).setAttribute("aria-pressed", "true");
+      heard.add(index);
+      allow();
+    }
+
+    function allow() {
+      for (const id of ["pick0", "pick1", "same"]) $(id).disabled = heard.size < 2;
+      $("back").disabled = at === 0;
+    }
+
+    function show() {
+      stop();
+      heard = new Set();
+      $("progress").value = pairs.length ? at / pairs.length : 0;
+      $("round").hidden = at >= pairs.length;
+      $("status").textContent = at < pairs.length ? `Pair ${at + 1} of ${pairs.length}` : "All done, thank you! Your choices are saved, so you can close this page.";
+      if (at < pairs.length) allow();
+    }
+
+    async function choose(choice) {
+      const response = await fetch("/local/choice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: pairs[at].id, choice }),
+      }).catch(() => null);
+      if (!response?.ok) return ($("status").textContent = "That choice was not saved. Is chipclimber listen still running? Try again.");
+      at++;
+      show();
+    }
+
+    for (const i of [0, 1]) {
+      $(`play${i}`).onclick = () => play(i);
+      $(`pick${i}`).onclick = () => choose(i);
+    }
+    $("same").onclick = () => choose(null);
+    $("stop").onclick = stop;
+    $("back").onclick = () => { at--; show(); };
+
+    const response = await fetch("/local/pairs");
+    const data = await response.json();
+    pairs = data.pairs;
+    const next = pairs.findIndex((pair) => !data.done.includes(pair.id));
+    at = next < 0 ? pairs.length : next;
+    show();
+  </script>
+</body>
+</html>

@@ -27,6 +27,17 @@ chipclimber generate --scene boss --mode minor --energy frantic --bpm 160
 | `chipclimber collection` | Rebuilds the song list in `docs/collection.json` (titles and measurements, no music) |
 | `chipclimber serve` | Runs the web app at http://localhost:8000. Its collection page can also play the original songs, from your own copy of the dataset |
 
+### Make it better at what you like
+
+These steps fine-tune the model on its own better songs. The score behind them uses simple music theory, with ranges taken from real NES songs, so both chaos and endless repetition lose points. Your choices decide how much each part counts.
+
+| Command | What it does |
+|---|---|
+| `chipclimber pool` | Writes and scores 4,000 songs. Stop it any time and run it again to continue |
+| `chipclimber listen` | Opens a blind test at http://localhost:8010, where you pick the better of two songs |
+| `chipclimber tune` | Learns from your choices and fine-tunes a copy of the model in `runs/prefer/` |
+| `chipclimber compare` | Measures the old and new model on fresh requests. Follow with `chipclimber listen --compare` to judge them blind |
+
 Add `--help` to any command for its options. NVIDIA, AMD (ROCm), Apple and CPU are detected automatically.
 
 For AMD Ryzen AI Max (Radeon 8060S or 8050S) on Windows, this PyTorch build works:

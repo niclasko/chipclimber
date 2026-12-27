@@ -26,6 +26,9 @@ Demo = "https://niclasko.github.io/chipclimber"
 [tool.setuptools]
 packages = ["chipclimber"]
 
+[tool.setuptools.package-data]
+chipclimber = ["listen.html"]
+
 [tool.ruff]
 line-length = 100
 
