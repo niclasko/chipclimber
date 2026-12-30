@@ -1,7 +1,7 @@
 // Loads each model once, when it is first asked for, then composes and renders songs bar by bar off the main thread.
-import { parseModel, Transformer, compose } from "./engine.js?v=14";
-import { byId } from "./cartridges.js?v=14";
-import { Synth } from "./synth.js?v=14";
+import { parseModel, Transformer, compose } from "./engine.js?v=15";
+import { byId } from "./cartridges.js?v=15";
+import { Synth } from "./synth.js?v=15";
 
 const carts = {};
 let current = 0;

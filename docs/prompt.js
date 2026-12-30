@@ -59,19 +59,34 @@ LEXICON.push(
   ["drum* percussion beat* dance dancing disco techno march*", { drums: 1 }],
 );
 
+// Only some cartridges know these, so other requests keep meaning exactly what they did.
+const STORY = {
+  theme: ["rare", "often"],
+  bass: ["steady", "restless"],
+  rhythm: ["straight", "offbeat"],
+};
+const STORY_LEXICON = [
+  ["catchy hook* chorus* refrain* earworm* memorable repeat* returning recurring anthem* sing-along singalong familiar", { theme: 1 }],
+  ["wandering rambling unpredictable improvis* evolving ever-changing restless", { theme: -1 }],
+  ["walking groovy groove* funky funk disco boogie* jazz*", { bass: 1 }],
+  ["drone* droning hypnotic steady", { bass: -1 }],
+  ["offbeat off-beat syncopat* swing* swinging jazz* funky funk groovy groove* latin samba reggae ska ragtime bouncy", { rhythm: 1 }],
+  ["straight march* marching military", { rhythm: -1 }],
+].map(([words, effect]) => [words, { ...effect, story: true }]);
+
 const RULES = new Map();
 const STEMS = [];
-for (const [words, effect] of LEXICON) {
+for (const [words, effect] of [...LEXICON, ...STORY_LEXICON]) {
   for (const word of words.split(" ")) {
     if (word.endsWith("*")) STEMS.push([word.slice(0, -1), effect]);
     else RULES.set(word, [...(RULES.get(word) ?? []), effect]);
   }
 }
 
-function effectsOf(word) {
+function effectsOf(word, story) {
   const effects = [...(RULES.get(word) ?? [])];
   for (const [stem, effect] of STEMS) if (word.startsWith(stem)) effects.push(effect);
-  return new Set(effects);
+  return new Set(effects.filter((effect) => story || !effect.story));
 }
 
 const squash = (text) => text.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
@@ -93,7 +108,7 @@ const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const COMMON_TEMPOS = [1, 2, 5, 8, 11, 13];
 
 // `learned` comes from chipclimber/words.py and covers words that are not in the list above.
-export function interpret(text, { games = {}, learned = {}, random = Math.random } = {}) {
+export function interpret(text, { games = {}, learned = {}, random = Math.random, story = false } = {}) {
   const lower = text.toLowerCase();
   const words = lower.replace(/['\u2019]s\b/g, "").match(/[a-z][a-z'-]*/g) ?? [];
   const scenes = {};
@@ -101,7 +116,7 @@ export function interpret(text, { games = {}, learned = {}, random = Math.random
   let mood = 0, energy = 0, speed = 0;
   let hint = 0; // learned mood: a nudge to the odds, never a decision
   const guesses = {};
-  const pushes = { register: 0, drums: 0, touch: 0 };
+  const pushes = { register: 0, drums: 0, touch: 0, theme: 0, bass: 0, rhythm: 0 };
 
   const game = findGame(text, games);
   const profile = game ? games[game] : null;
@@ -113,7 +128,7 @@ export function interpret(text, { games = {}, learned = {}, random = Math.random
     const strong = ["very", "really", "super", "extremely", "ultra"].includes(words[i - 1]) && !negated;
     // Words inside a game title describe the game, not the request.
     const inTitle = game && squash(game).includes(squash(word));
-    const effects = inTitle ? new Set() : effectsOf(word);
+    const effects = inTitle ? new Set() : effectsOf(word, story);
     if (!inTitle && !effects.size && !negated && Object.hasOwn(learned, word)) {
       const [scene, major, busy] = learned[word];
       hint += major;
@@ -153,7 +168,7 @@ export function interpret(text, { games = {}, learned = {}, random = Math.random
 
   // Traits nobody asked for are left out, so the model chooses them itself.
   const traits = {};
-  for (const [trait, [down, up]] of Object.entries(TRAITS)) {
+  for (const [trait, [down, up]] of Object.entries({ ...TRAITS, ...STORY })) {
     if (pushes[trait]) traits[trait] = pushes[trait] < 0 ? down : up;
   }
 

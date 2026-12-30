@@ -221,6 +221,21 @@ def test_words_push_traits_and_leave_the_rest_open(tmp_path):
     assert table == {}
 
 
+def test_story_words_only_count_for_cartridges_that_know_them(tmp_path):
+    script = """
+    const read = (text, story) => prompt.interpret(text, { story, random: () => 0.5 });
+    const texts = ["catchy", "jazzy", "not catchy", "steady march", "happy town"];
+    console.log(JSON.stringify([texts.map((t) => read(t, true).traits), texts.map((t) => read(t, false)), read("catchy jazzy", false)]));
+    """
+    story, plain, unknown = run_node(tmp_path, script)
+    assert story[0] == {"theme": "often"} and story[2] == {"theme": "rare"}
+    assert story[1] == {"bass": "restless", "rhythm": "offbeat"}
+    assert story[3]["bass"] == "steady" and story[3]["rhythm"] == "straight"
+    assert story[4] == plain[4]["traits"]
+    assert not {"theme", "bass", "rhythm"} & {name for p in plain for name in p["traits"]}
+    assert unknown["understood"] == []
+
+
 def test_learned_words_fill_gaps_but_never_overrule_the_list(tmp_path):
     script = """
     const learned = { lighthouse: [7, 0.4, -0.3], boss: [7, 9, 0] };

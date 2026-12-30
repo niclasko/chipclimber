@@ -1,24 +1,24 @@
-import { Controls, VALID } from "./controls.js?v=14";
-import { bpmToTempo, interpret } from "./prompt.js?v=14";
-import { FAVOURITES, inventSeveral } from "./ideas.js?v=14";
-import { Game } from "./game.js?v=14";
-import { randomFrom } from "./engine.js?v=14";
-import { CLIMBERS, SHARED, STAND, Scene } from "./scene.js?v=14";
-import { Sheet } from "./sheet.js?v=14";
-import { byId, CARTRIDGES } from "./cartridges.js?v=14";
-import { Console } from "./console.js?v=14";
-import { anyPlayer, call, myPlayer, playerOf, remember, titleFor, titleOf } from "./social.js?v=14";
-import { toWav } from "./synth.js?v=14";
+import { Controls, STORY, VALID } from "./controls.js?v=15";
+import { bpmToTempo, interpret } from "./prompt.js?v=15";
+import { FAVOURITES, inventSeveral } from "./ideas.js?v=15";
+import { Game } from "./game.js?v=15";
+import { randomFrom } from "./engine.js?v=15";
+import { CLIMBERS, SHARED, STAND, Scene } from "./scene.js?v=15";
+import { Sheet } from "./sheet.js?v=15";
+import { byId, CARTRIDGES } from "./cartridges.js?v=15";
+import { Console } from "./console.js?v=15";
+import { anyPlayer, call, myPlayer, playerOf, remember, titleFor, titleOf } from "./social.js?v=15";
+import { toWav } from "./synth.js?v=15";
 
 const $ = (id) => document.getElementById(id);
 const BARS = 16;
 const CHRISTMAS = "Christmas 1986";
 
 const scene = new Scene($("scene"));
-const worker = new Worker("worker.js?v=14", { type: "module" });
+const worker = new Worker("worker.js?v=15", { type: "module" });
 
 let games = {}, learned = {}, isReady = false;
-const wordsLoaded = fetch("words.json?v=14").then((r) => (r.ok ? r.json() : {})).then((table) => (learned = table), () => {}); // optional
+const wordsLoaded = fetch("words.json?v=15").then((r) => (r.ok ? r.json() : {})).then((table) => (learned = table), () => {}); // optional
 let audio = null, output = null;
 let song = null; // the song being composed or played
 let requests = 0;
@@ -46,6 +46,7 @@ function choose(cart) {
   machine.busy = !loaded.has(cart.id);
   worker.postMessage({ type: "load", cart: cart.id });
   if (isReady && !machine.busy) status(cart.line);
+  refresh();
 }
 
 // Links made before version 2 were sampled more cautiously. They keep that, so they keep their song.
@@ -61,7 +62,7 @@ const settings = new Controls($("settings"), (name, value) => {
 
 function refresh() {
   const before = next.guess;
-  const guess = (next.guess = interpret(words(), { games, learned, random: randomFrom(next.seed) }));
+  const guess = (next.guess = interpret(words(), { games, learned, random: randomFrom(next.seed), story: next.cart?.story }));
   const fromText = { scene: guess.scene, mode: guess.mode, energy: guess.energy, tempo: String(bpmToTempo(guess.bpm)), ...guess.traits };
   // The latest wish wins: new words take back a setting that was changed by hand.
   for (const name of guess.decided) {
@@ -71,8 +72,9 @@ function refresh() {
   guess.values = fromText;
   next.text = words();
   next.controls = { length: "long", ...fromText, ...next.byHand };
+  if (!next.cart?.story) for (const name of STORY) delete next.controls[name];
   next.controls.key = `${next.tonic ?? guess.tonic}_${next.controls.mode}`;
-  settings.show(next.controls, guess.decided, next.byHand);
+  settings.show(next.controls, guess.decided, next.byHand, next.cart?.story);
   if (!song || song.stopped) scene.setMood(place());
 }
 

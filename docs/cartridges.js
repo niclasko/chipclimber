@@ -4,7 +4,7 @@ export const CARTRIDGES = [
   {
     id: "original",
     name: "Chipclimber",
-    file: "model.bin?v=14",
+    file: "model.bin?v=15",
     size: "7.7 MB",
     line: "The original. Learned from 3,061 NES songs.",
     shell: { width: 20, main: "#8fa3c8", light: "#dfe9ff", dark: "#4a5a86" },
@@ -28,7 +28,7 @@ export const CARTRIDGES = [
   {
     id: "pocket",
     name: "Pocket Climber",
-    file: "pocket.bin?v=14",
+    file: "pocket.bin?v=15",
     size: "1.8 MB",
     line: "As many weights as the original, but nearly all are just -1, 0 or +1.",
     shell: { width: 16, main: "#f8b800", light: "#ffe08a", dark: "#a86c00" },
@@ -52,7 +52,7 @@ export const CARTRIDGES = [
   {
     id: "world",
     name: "World Tour",
-    file: "world.bin?v=14",
+    file: "world.bin?v=15",
     size: "7.7 MB",
     line: "Studied 10,110 public domain scores first, mostly classical, then the NES songs.",
     shell: { width: 20, main: "#00a844", light: "#9af0a0", dark: "#00542a" },
@@ -76,7 +76,7 @@ export const CARTRIDGES = [
   {
     id: "world-pocket",
     name: "World Tour Pocket",
-    file: "world-pocket.bin?v=14",
+    file: "world-pocket.bin?v=15",
     size: "1.8 MB",
     line: "World Tour with nearly every weight at -1, 0 or +1.",
     shell: { width: 16, main: "#00a844", light: "#9af0a0", dark: "#00542a" },
@@ -100,7 +100,7 @@ export const CARTRIDGES = [
   {
     id: "encore",
     name: "Encore",
-    file: "encore.bin?v=14",
+    file: "encore.bin?v=15",
     size: "7.9 MB",
     line: "Plans which bars come back, so melodies return more often.",
     shell: { width: 20, main: "#d82800", light: "#ff9a7a", dark: "#7a1000" },
@@ -124,7 +124,7 @@ export const CARTRIDGES = [
   {
     id: "maestro",
     name: "Maestro",
-    file: "maestro.bin?v=14",
+    file: "maestro.bin?v=15",
     size: "7.9 MB",
     line: "Plans the returning bars and a chord for every bar.",
     shell: { width: 20, main: "#6844fc", light: "#c0b0ff", dark: "#2c1a90" },
@@ -143,6 +143,31 @@ export const CARTRIDGES = [
       "wwkwkwwkwkwkww",
       "wwkwkwwkwkwkww",
       "wwwwwwwwwwwwww",
+    ],
+  },
+  {
+    id: "storyteller",
+    name: "Storyteller",
+    file: "storyteller.bin?v=15",
+    size: "8.0 MB",
+    line: "Plans like Maestro, and also listens for words like catchy, jazzy or steady.",
+    story: true, // knows the extra words and settings
+    shell: { width: 20, main: "#d8508c", light: "#ffb8dc", dark: "#7a1c50" },
+    colors: { ".": "#1c0a2c", w: "#fcfcfc", l: "#a9b7ea", r: "#d82800", y: "#f8b800", g: "#58d854", i: "#7fd4ff" },
+    label: [
+      "......yy......",
+      "......y.y..i..",
+      "..g...y....i..",
+      "..gg.yy...ii..",
+      "..g..yy...ii..",
+      ".gg...........",
+      ".gg...........",
+      ".wwwww..wwwww.",
+      "rwlllwwwwlllwr",
+      "rwwwwwllwwwwwr",
+      "rwlllwllwlllwr",
+      "rrrrrwllwrrrrr",
+      "......rr......",
     ],
   },
 ];

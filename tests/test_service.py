@@ -79,6 +79,18 @@ def test_a_song_goes_in_once_and_comes_back_with_the_same_settings(tmp_path):
     assert listed[1]["carts"] == [{"cart": "pocket", "songs": 1, "stars": 0}]
 
 
+def test_story_settings_are_kept(tmp_path):
+    listed = run(
+        tmp_path,
+        """
+        await ask("/songs", { ...song, cart: "storyteller", settings: { ...settings, theme: "often" } });
+        console.log(JSON.stringify(await ask("/songs?sort=new")));
+        """,
+    )
+    (saved,) = listed[1]["songs"]
+    assert (saved["settings"]["touch"], saved["settings"]["theme"]) == ("any", "often")
+
+
 def test_nothing_that_is_not_on_a_list_is_stored(tmp_path):
     statuses, songs, times = run(
         tmp_path,

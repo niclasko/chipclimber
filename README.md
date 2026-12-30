@@ -56,6 +56,13 @@ chipclimber train --minutes 20 --extras plan recall --start-from runs/world/best
 chipclimber train --minutes 20 --extras plan chords recall --start-from runs/world/best.pt --checkpoint runs/maestro/best.pt
 ```
 
+Storyteller also learns labels for returning melodies, bass and rhythm, and keeps them in view for every note:
+
+```
+chipclimber train --minutes 20 --extras plan chords labels recall --start-from runs/world/best.pt --checkpoint runs/story/best.pt
+chipclimber train --minutes 20 --extras plan chords labels recall reminder --start-from runs/story/best.pt --checkpoint runs/storyteller/best.pt
+```
+
 ### Tune it on the greatest hits
 
 `chipclimber studio` opens a page on your own computer with three steps: train some more on about 100 of the best-loved tunes in the training songs, compare the result with the current model, and judge both in a blind final. The current model is kept. On Windows you can also double-click `studio.cmd`.

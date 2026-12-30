@@ -5,7 +5,8 @@ import { VALID } from "../docs/controls.js";
 import { PLAYERS, TITLES } from "../docs/social.js";
 
 const SITES = /^(https:\/\/niclasko\.github\.io|http:\/\/(localhost|127\.0\.0\.1):\d+)$/;
-const SETTINGS = ["scene", "mode", "tonic", "tempo", "energy", "register", "drums", "touch"];
+const SETTINGS = ["scene", "mode", "tonic", "tempo", "energy", "register", "drums", "touch", "theme", "bass", "rhythm"];
+const FIRST = 8; // songs from before the others were added are stored without them, so an unused one is left out
 const ALLOWED = { ...VALID, tonic: [...Array(12).keys()].map(String) };
 const DAILY = { song: 20, star: 200, time: 40 }; // per visitor
 const SONGS_A_DAY = 1000; // from everyone together
@@ -61,6 +62,7 @@ async function addSong(db, visitor, { seed, cart, settings, title, player }) {
   if (!CARTRIDGES.some(({ id }) => id === cart)) throw new Refusal(400, "Unknown cartridge.");
   const values = SETTINGS.map((name) => settings?.[name] ?? "any");
   if (!values.every((value, i) => ALLOWED[SETTINGS[i]].includes(value))) throw new Refusal(400, "Unknown setting.");
+  while (values.length > FIRST && values.at(-1) === "any") values.pop();
   await checkLimit(db, visitor, "song");
   const { count } = await db.prepare("SELECT COUNT(*) AS count FROM visits WHERE kind = 'song'").first();
   if (count >= SONGS_A_DAY) throw new Refusal(429, "The jukebox is full for today. Come back tomorrow!");

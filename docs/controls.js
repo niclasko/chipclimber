@@ -1,5 +1,5 @@
 // The options menu. It shows what the words did, and lets you overrule any of it by hand.
-import { ENERGIES, SCENES, tempoToBpm } from "./prompt.js?v=14";
+import { ENERGIES, SCENES, tempoToBpm } from "./prompt.js?v=15";
 
 const FIELDS = [
   { name: "mode", label: "Mood", options: [["minor", "Sad"], ["major", "Happy"]] },
@@ -10,7 +10,13 @@ const FIELDS = [
   { name: "register", more: true, label: "Pitch", options: [["any", "Auto"], ["low", "Low"], ["middle", "Mid"], ["high", "High"]] },
   { name: "drums", more: true, label: "Drums", options: [["any", "Auto"], ["none", "Off"], ["some", "Some"], ["heavy", "Big"]] },
   { name: "touch", more: true, label: "Notes", options: [["any", "Auto"], ["short", "Short"], ["medium", "Mid"], ["long", "Long"]] },
+  // For cartridges that know them.
+  { name: "theme", more: true, story: true, label: "Themes", options: [["any", "Auto"], ["rare", "Few"], ["some", "Some"], ["often", "Many"]] },
+  { name: "bass", more: true, story: true, label: "Bass", options: [["any", "Auto"], ["steady", "Calm"], ["moving", "Mid"], ["restless", "Busy"]] },
+  { name: "rhythm", more: true, story: true, label: "Swing", options: [["any", "Auto"], ["straight", "None"], ["mixed", "Some"], ["offbeat", "Lots"]] },
 ];
+
+export const STORY = FIELDS.filter((f) => f.story).map((f) => f.name);
 
 export const VALID = Object.fromEntries(FIELDS.map((f) => [
   f.name,
@@ -84,8 +90,9 @@ export class Controls {
   }
 
   // Gold marks what came from the words, white what was set by hand.
-  show(values, fromWords, byHand) {
+  show(values, fromWords, byHand, story) {
     for (const [name, field] of Object.entries(this.fields)) {
+      field.box.hidden = Boolean(field.field.story && !story);
       const value = values[name] ?? "any";
       const from = name in byHand ? "hand" : fromWords.includes(name) ? "words" : "";
       const changed = field.value !== value || field.box.dataset.from !== from;

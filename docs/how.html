@@ -7,9 +7,9 @@
   <meta name="description" content="How a 7.6M parameter transformer learns to write NES-style chiptunes, with everything needed to reproduce it.">
   <meta name="theme-color" content="#05051c">
   <link rel="preload" href="font.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="how.css?v=14">
-  <script type="module" src="how.js?v=14"></script>
-  <script type="module" src="room.js?v=14"></script>
+  <link rel="stylesheet" href="how.css?v=15">
+  <script type="module" src="how.js?v=15"></script>
+  <script type="module" src="room.js?v=15"></script>
 </head>
 <body>
   <nav><a href="./">Play</a> <a href="https://github.com/niclasko/chipclimber">Code</a> <a href="https://huggingface.co/niclasko/chipclimber">Model</a> <a href="jukebox.html">Jukebox</a></nav>
@@ -202,6 +202,7 @@
         <tr><th>World Tour Pocket</th><td>1.8 MB</td><td>0.89</td><td>15%</td></tr>
 <tr><th>Encore</th><td>7.9 MB</td><td>0.92</td><td><strong>33%</strong></td></tr>
 <tr><th>Maestro</th><td>7.9 MB</td><td>see below</td><td><strong>32%</strong></td></tr>
+<tr><th>Storyteller</th><td>8.0 MB</td><td>see below</td><td><strong>36%</strong></td></tr>
       </table>
       <p>Loss is the surprise at games it never saw, so lower is better. Themes is how much of a song brings back an earlier melody, 41% in real songs.</p>
       <p>Pocket Climber and the two World Tours guess the next note better than the original. Yet none brings its melodies back more often, and our music theory score even runs the other way: 74% for the original, then 72% for World Tour, 71% for Pocket Climber and 69% for World Tour Pocket. So guessing the next note well is not the same as building a good song. That is why the next two learned to plan.</p>
@@ -212,9 +213,17 @@
 <li><strong>A nudge.</strong> It planned too few returns, so we multiply the odds of one by 1.5.</li>
 </ul>
 <p>Melodies now return in 33% of a song, against 22% for the same training without a plan. Notes stuck in a loop stayed at 18%. The price: the music stands still in 9% of the bars, up from 4%. <strong>Maestro</strong> also plans a chord for every bar. It gets stuck less often (13%), but plays only 38% of its chords as planned.</p>
+<p><strong>Storyteller: more words that count.</strong> It learned labels for how often the melody returns, how much the bass moves and how offbeat the rhythm is. At first it ignored them, because it saw them only once, at the start of the song. Now they stay in view for every note, and words like "catchy", "jazzy" and "steady" set them:</p>
+<table>
+<tr><th>Wish</th><td>Asked for less</td><td>Asked for more</td></tr>
+<tr><th>Melody returns</th><td>17%</td><td>47%</td></tr>
+<tr><th>Bass moves</th><td>41%</td><td>57%</td></tr>
+<tr><th>Offbeat notes</th><td>11%</td><td>20%</td></tr>
+</table>
+<p>A fourth label, for songs that build up, had no effect, so the page does not use it. Asking for many returns also has a price: the music stands still in 19% of the bars.</p>
       <details>
         <summary>Exact settings</summary>
-        <p>In each matrix row, a weight w becomes a · clamp(round(w / a), -1, 1), where a is the average of |w| in that row. Training nudges precise weights kept behind the rounded ones (a straight-through estimator), with the settings from stage 5. The token table stays at 8 bits. The research also replaces attention, which we kept. Your browser still multiplies, so here the trick saves download, not energy. All newcomers also trained longer than the original, which explains part of their lower loss. For World Tour, the highest line of each score became the melody, the lowest the bass and the next highest the second pulse. We used pieces with two or four beats per bar from <a href="https://zenodo.org/records/14984509">PDMX</a>. Encore and Maestro started from World Tour and trained for 20 more minutes, and so did the model without a plan. We set the steady hand (temperature 0.6) and the nudge on one set of requests, then measured on 120 songs for new ones, where the margin of error is about 2.5 points. A bar returns when it shares at least half of its pulse notes with an earlier bar. Maestro's loss of 0.81 is not comparable, because the planned chord gives away part of the answer. The losses in the table are from the test games, those in the text from the validation games.</p>
+        <p>In each matrix row, a weight w becomes a · clamp(round(w / a), -1, 1), where a is the average of |w| in that row. Training nudges precise weights kept behind the rounded ones (a straight-through estimator), with the settings from stage 5. The token table stays at 8 bits. The research also replaces attention, which we kept. Your browser still multiplies, so here the trick saves download, not energy. All newcomers also trained longer than the original, which explains part of their lower loss. For World Tour, the highest line of each score became the melody, the lowest the bass and the next highest the second pulse. We used pieces with two or four beats per bar from <a href="https://zenodo.org/records/14984509">PDMX</a>. Encore and Maestro started from World Tour and trained for 20 more minutes, and so did the model without a plan. We set the steady hand (temperature 0.6) and the nudge on one set of requests, then measured on 120 songs for new ones, where the margin of error is about 2.5 points. A bar returns when it shares at least half of its pulse notes with an earlier bar. The losses of Maestro (0.81) and Storyteller (0.85) are not comparable, because the planned chord gives away part of the answer. Storyteller trained for 20 minutes without the labels in view and 20 with them. Its wishes were measured on 80 songs each, with a margin of error of 2 to 4 points. Bass is how often its note changes from one half bar to the next. The losses in the table are from the test games, those in the text from the validation games.</p>
       </details>
     </section>
 
