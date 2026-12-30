@@ -23,7 +23,7 @@ def run_node(folder: Path, script: str, *arguments):
     file = folder / "check.mjs"
     imports = "".join(
         f'import * as {name} from "{(DOCS / name).as_uri()}.js";\n'
-        for name in ("engine", "prompt", "ideas", "game")
+        for name in ("engine", "prompt", "ideas", "game", "cartridges")
     )
     file.write_text('import fs from "node:fs";\n' + imports + script, encoding="utf-8")
     result = subprocess.run(
@@ -37,19 +37,23 @@ def run_node(folder: Path, script: str, *arguments):
     return json.loads(result.stdout)
 
 
-@pytest.fixture(scope="module")
-def exported(tmp_path_factory):
+@pytest.fixture(scope="module", params=[False, True], ids=["full", "ternary"])
+def exported(tmp_path_factory, request):
     torch.manual_seed(0)
     folder = tmp_path_factory.mktemp("browser")
-    config = ModelConfig(vocab=len(tk.VOCAB), context=64, dim=32, layers=2, heads=2, hidden=48)
+    size = {"context": 64, "dim": 32, "layers": 2, "heads": 2, "hidden": 48}
+    config = ModelConfig(vocab=len(tk.VOCAB), ternary=request.param, **size)
     model = ChipClimber(config).eval()
     for parameter in model.parameters():  # larger weights make differences easy to see
         if parameter.dim() == 2:
             parameter.data *= 5
     save(model, folder / "model.pt")
     export(folder / "model.pt", folder / "model.bin")
-    for parameter in model.parameters():  # round like the exporter, to compare only the math
-        if parameter.dim() == 2:
+    for (
+        name,
+        parameter,
+    ) in model.named_parameters():  # round like the exporter, to compare only the math
+        if parameter.dim() == 2 and not (request.param and name.startswith("blocks.")):
             scale = parameter.data.abs().amax(1, keepdim=True) / 127
             parameter.data = (parameter.data / scale).round() * scale
     return folder, model
@@ -84,6 +88,20 @@ def test_browser_engine_matches_pytorch(exported, sequences):
     theirs = np.array(run_node(folder, script))
     ours = model(tokens)[0].detach().numpy()
     np.testing.assert_allclose(theirs, ours, atol=1e-3)
+
+
+def test_every_cartridge_plays(tmp_path):
+    script = f"""
+    const lengths = cartridges.CARTRIDGES.map(({{ file, size }}) => {{
+      const data = fs.readFileSync("{DOCS.as_posix()}/" + file.split("?")[0]);
+      const model = engine.parseModel(data.buffer.slice(data.byteOffset, data.byteOffset + data.length));
+      const bars = [...engine.compose(model, new engine.Transformer(model, 2), {{ controls: {{}}, bars: 2, seed: 1 }})];
+      return [bars.length, size === `${{(data.length / 1e6).toFixed(1)}} MB`];
+    }});
+    console.log(JSON.stringify(lengths));
+    """
+    results = run_node(tmp_path, script)
+    assert len(results) >= 2 and all(result == [2, True] for result in results)
 
 
 def test_browser_grammar_matches_python(exported):

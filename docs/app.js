@@ -1,21 +1,23 @@
-import { Controls, VALID } from "./controls.js?v=8";
-import { bpmToTempo, interpret } from "./prompt.js?v=8";
-import { FAVOURITES, inventSeveral } from "./ideas.js?v=8";
-import { Game } from "./game.js?v=8";
-import { randomFrom } from "./engine.js?v=8";
-import { CLIMBERS, SHARED, STAND, Scene } from "./scene.js?v=8";
-import { Sheet } from "./sheet.js?v=8";
-import { toWav } from "./synth.js?v=8";
+import { Controls, VALID } from "./controls.js?v=9";
+import { bpmToTempo, interpret } from "./prompt.js?v=9";
+import { FAVOURITES, inventSeveral } from "./ideas.js?v=9";
+import { Game } from "./game.js?v=9";
+import { randomFrom } from "./engine.js?v=9";
+import { CLIMBERS, SHARED, STAND, Scene } from "./scene.js?v=9";
+import { Sheet } from "./sheet.js?v=9";
+import { byId, CARTRIDGES } from "./cartridges.js?v=9";
+import { Console } from "./console.js?v=9";
+import { toWav } from "./synth.js?v=9";
 
 const $ = (id) => document.getElementById(id);
 const BARS = 16;
 const CHRISTMAS = "Christmas 1986";
 
 const scene = new Scene($("scene"));
-const worker = new Worker("worker.js?v=8", { type: "module" });
+const worker = new Worker("worker.js?v=9", { type: "module" });
 
 let games = {}, learned = {}, isReady = false;
-const wordsLoaded = fetch("words.json?v=8").then((r) => (r.ok ? r.json() : {})).then((table) => (learned = table), () => {}); // optional
+const wordsLoaded = fetch("words.json?v=9").then((r) => (r.ok ? r.json() : {})).then((table) => (learned = table), () => {}); // optional
 let audio = null, output = null;
 let song = null; // the song being composed or played
 let requests = 0;
@@ -26,7 +28,24 @@ const words = () => $("prompt").value.trim() || $("prompt").placeholder;
 
 // What the next press of Play will use. The seed is drawn in advance, so the settings on screen are
 // exactly the ones the song gets, including those left to chance.
-const next = { seed: newSeed(), byHand: {}, guess: null, controls: null, played: false, sampling: {} };
+const next = { seed: newSeed(), byHand: {}, guess: null, controls: null, played: false, sampling: {}, cart: null };
+const loaded = new Set();
+
+let inserted = null; // the last cartridge that loaded
+const machine = new Console(
+  { button: $("console"), screen: $("console-screen"), name: $("cart-name"), shelf: $("shelf"), list: $("carts") },
+  (id) => {
+    choose(byId(id));
+    if (song && !song.stopped) play(); // the same request, so the two can be compared
+  },
+);
+function choose(cart) {
+  next.cart = cart;
+  machine.insert(cart);
+  machine.busy = !loaded.has(cart.id);
+  worker.postMessage({ type: "load", cart: cart.id });
+  if (isReady && !machine.busy) status(cart.line);
+}
 
 // Links made before version 2 were sampled more cautiously. They keep that, so they keep their song.
 const VERSION = "2";
@@ -116,10 +135,10 @@ function play() {
   output.gain.value = 0.9;
   output.connect(audio.destination);
 
-  const { seed, controls, sampling } = next;
+  const { seed, controls, sampling, cart } = next;
   next.played = true;
   song = {
-    id: ++requests, text: words(), controls, seed, sampling, count: 0,
+    id: ++requests, text: words(), controls, seed, sampling, cart, count: 0,
     bars: [], notes: [], times: [], next: 0, loops: 0, finished: false, began: performance.now(),
   };
   sheet.clear(BARS);
@@ -135,12 +154,20 @@ function play() {
   measure();
   $("status").setAttribute("aria-busy", "true"); // spares screen readers the running count
   status("Writing...");
-  worker.postMessage({ type: "compose", id: song.id, controls, seed, bars: BARS, sampleRate: audio.sampleRate, ...sampling });
+  worker.postMessage({ type: "compose", id: song.id, cart: cart.id, controls, seed, bars: BARS, sampleRate: audio.sampleRate, ...sampling });
 }
 worker.onmessage = async ({ data }) => {
   if (data.type === "loading") {
-    status(`Loading the composer... ${Math.round(data.share * 100)}%`);
+    if (data.cart === next.cart.id) status(`Loading the composer... ${Math.round(data.share * 100)}%`);
   } else if (data.type === "ready") {
+    inserted = byId(data.cart);
+    loaded.add(data.cart);
+    if (data.cart === next.cart.id) machine.busy = false;
+    if (song && !song.bars.length) song.began = performance.now(); // the download is not writing time
+    if (isReady) {
+      if (data.cart === next.cart.id && (!song || song.stopped)) status(next.cart.line);
+      return;
+    }
     ({ games } = data);
     await wordsLoaded;
     isReady = true;
@@ -149,6 +176,11 @@ worker.onmessage = async ({ data }) => {
     for (const button of $("ideas").children) button.disabled = false;
     status("Type, and watch the settings follow your words.");
     openSharedLink();
+  } else if (data.type === "error" && inserted) {
+    if (data.cart !== next.cart.id) return;
+    if (song && !song.stopped) stop();
+    choose(inserted);
+    status(`That cartridge could not load (${data.message}). Back to ${inserted.name}.`);
   } else if (data.type === "error") {
     $("play").textContent = "Offline";
     status(`The composer could not load (${data.message}). Reload the page to try again.`);
@@ -323,6 +355,7 @@ function frame(now) {
     }
   }
   scene.draw(now / 1000, delta, climb);
+  machine.draw(now);
   if (song && !song.stopped) sheet.draw(spot, !song.finished, now / 1000);
   requestAnimationFrame(frame);
 }
@@ -364,9 +397,10 @@ $("stop").onclick = () => {
   status("Stopped. What should we play next?");
 };
 
-function linkTo({ text, seed, controls, sampling }) {
+function linkTo({ text, seed, controls, sampling, cart }) {
   const { length, key, ...shown } = controls;
   if (sampling !== FIRST_SAMPLING) shown.v = VERSION;
+  if (cart !== CARTRIDGES[0]) shown.cart = cart.id;
   return `${location.origin}${location.pathname}#${new URLSearchParams({ q: text, seed, ...shown })}`;
 }
 
@@ -436,6 +470,7 @@ function openSharedLink() {
   else if (location.hash === "#christmas") status("Press Play. Player 2 is ready.");
 }
 refresh();
+choose(byId(new URLSearchParams(location.hash.slice(1)).get("cart")));
 
 // The About box: Player 2 on a character card.
 const portrait = $("portrait").getContext("2d");
@@ -445,6 +480,9 @@ STAND.forEach((row, y) => [...row].forEach((key, x) => {
   portrait.fillRect(x + 2, y + 2, 1, 1);
 }));
 $("about-open").onclick = () => $("about").showModal();
-$("about-close").onclick = () => $("about").close();
-$("about").onkeydown = (event) => event.key === "Escape" && $("about").close();
-$("about").onclick = (event) => event.target === $("about") && $("about").close(); // a click outside the box
+for (const name of ["about", "shelf"]) {
+  const box = $(name);
+  $(`${name}-close`).onclick = () => box.close();
+  box.onkeydown = (event) => event.key === "Escape" && box.close();
+  box.onclick = (event) => event.target === box && box.close(); // a click outside the box
+}

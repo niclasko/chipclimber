@@ -27,6 +27,17 @@ chipclimber generate --scene boss --mode minor --energy frantic --bpm 160
 | `chipclimber collection` | Rebuilds the song list in `docs/collection.json` (titles and measurements, no music) |
 | `chipclimber serve` | Runs the web app at http://localhost:8000. Its collection page can also play the original songs, from your own copy of the dataset |
 
+### Cartridges
+
+The console on the web page switches between models. They are listed in [docs/cartridges.js](docs/cartridges.js): a new one needs an entry there and its file. Song links remember their cartridge, so a published model file should never change.
+
+Pocket Climber is the original trained further with only the weights -1, 0 and +1, after [MatMul-free language modeling](https://arxiv.org/abs/2406.02528). It is 1.8 MB instead of 7.7:
+
+```
+chipclimber train --ternary --minutes 20 --start-from runs/chipclimber/best.pt --checkpoint runs/pocket/best.pt
+chipclimber export --checkpoint runs/pocket/best.pt --out docs/pocket.bin
+```
+
 ### Tune it on the greatest hits
 
 `chipclimber studio` opens a page on your own computer with three steps: train some more on about 100 of the best-loved tunes in the training songs, compare the result with the current model, and judge both in a blind final. The current model is kept. On Windows you can also double-click `studio.cmd`.

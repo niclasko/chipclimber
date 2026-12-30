@@ -8,6 +8,15 @@ export const UNITS_PER_BAR = 32;
 const KERNEL =
   "AGFzbQEAAAABEwJgBX9/f39/AGAHf39/f39/fwADBAMAAQAFAwEAAQcpBAZtZW1vcnkCAAhtdWx0aXBseQAACW11bHRpcGx5MgABBWJsZW5kAAIKgQcDmAICAn8EeyACIARBAnRqIQYDQCACIQX9DAAAAAAAAAAAAAAAAAAAAAAhB/0MAAAAAAAAAAAAAAAAAAAAACEI/QwAAAAAAAAAAAAAAAAAAAAAIQn9DAAAAAAAAAAAAAAAAAAAAAAhCgNAIAcgAf0ABAAgBf0ABAD95gH95AEhByAIIAH9AAQQIAX9AAQQ/eYB/eQBIQggCSAB/QAEICAF/QAEIP3mAf3kASEJIAogAf0ABDAgBf0ABDD95gH95AEhCiABQcAAaiEBIAVBwABqIQUgBSAGSQ0ACyAHIAj95AEgCSAK/eQB/eQBIQcgACAH/R8AIAf9HwGSIAf9HwIgB/0fA5KSOAIAIABBBGohACADQQFrIgMNAAsLggQCA38MeyADIAZBAnRqIQkDQCADIQcgBCEI/QwAAAAAAAAAAAAAAAAAAAAAIQ79DAAAAAAAAAAAAAAAAAAAAAAhD/0MAAAAAAAAAAAAAAAAAAAAACEQ/QwAAAAAAAAAAAAAAAAAAAAAIRH9DAAAAAAAAAAAAAAAAAAAAAAhEv0MAAAAAAAAAAAAAAAAAAAAACET/QwAAAAAAAAAAAAAAAAAAAAAIRT9DAAAAAAAAAAAAAAAAAAAAAAhFQNAIAL9AAQAIQogAv0ABBAhCyAC/QAEICEMIAL9AAQwIQ0gDiAKIAf9AAQA/eYB/eQBIQ4gDyALIAf9AAQQ/eYB/eQBIQ8gECAMIAf9AAQg/eYB/eQBIRAgESANIAf9AAQw/eYB/eQBIREgEiAKIAj9AAQA/eYB/eQBIRIgEyALIAj9AAQQ/eYB/eQBIRMgFCAMIAj9AAQg/eYB/eQBIRQgFSANIAj9AAQw/eYB/eQBIRUgAkHAAGohAiAHQcAAaiEHIAhBwABqIQggByAJSQ0ACyAOIA/95AEgECAR/eQB/eQBIQ4gACAO/R8AIA79HwGSIA79HwIgDv0fA5KSOAIAIABBBGohACASIBP95AEgFCAV/eQB/eQBIRIgASAS/R8AIBL9HwGSIBL9HwIgEv0fA5KSOAIAIAFBBGohASAFQQFrIgUNAAsLYQICfwF7IAAgBEECdGohBgNAIAAhBSAC/QkCACEHA0AgBSAF/QAEACAHIAH9AAQA/eYB/eQB/QsEACABQRBqIQEgBUEQaiEFIAUgBkkNAAsgAkEEaiECIANBAWsiAw0ACws=";
 
+// The cartridge model only has the weights -1, 0 and +1, packed five to a byte.
+function unpack(packed) {
+  const signs = new Int8Array(packed.length * 5);
+  for (let i = 0; i < packed.length; i++) {
+    for (let digit = 0, rest = packed[i]; digit < 5; digit++, rest = Math.floor(rest / 3)) signs[i * 5 + digit] = (rest % 3) - 1;
+  }
+  return signs;
+}
+
 export function parseModel(buffer) {
   const headerSize = new DataView(buffer).getUint32(0, true);
   const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, headerSize)));
@@ -28,7 +37,7 @@ export function parseModel(buffer) {
   };
 
   const weights = {};
-  for (const { name, shape } of header.tensors) {
+  for (const { name, shape, ternary } of header.tensors) {
     const [rows, columns] = shape;
     if (shape.length === 1) {
       weights[name] = allocate(rows);
@@ -37,13 +46,14 @@ export function parseModel(buffer) {
       continue;
     }
     const scales = new Float32Array(buffer, offset, rows);
-    const bytes = new Int8Array(buffer, offset + rows * 4, rows * columns);
+    const size = ternary ? Math.ceil((rows * columns) / 5) : rows * columns;
+    const bytes = ternary ? unpack(new Uint8Array(buffer, offset + rows * 4, size)) : new Int8Array(buffer, offset + rows * 4, size);
     const matrix = allocate(rows * columns);
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < columns; c++) matrix[r * columns + c] = bytes[r * columns + c] * scales[r];
     }
     weights[name] = matrix;
-    offset += rows * 4 + Math.ceil((rows * columns) / 4) * 4;
+    offset += rows * 4 + Math.ceil(size / 4) * 4;
   }
   return { ...header, weights, kernel, allocate };
 }

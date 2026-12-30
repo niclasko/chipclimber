@@ -19,6 +19,7 @@ class ModelConfig:
     heads: int = 5
     hidden: int = 864
     dropout: float = 0.1
+    ternary: bool = False
 
 
 def rope(context: int, head_dim: int) -> tuple[torch.Tensor, torch.Tensor]:
@@ -49,15 +50,30 @@ class Cache:
         return self.memory[0, :, :, :end], self.memory[1, :, :, :end]
 
 
+def ternarize(weight: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """Every weight as -1, 0 or +1, and one scale per row."""
+    scale = weight.abs().mean(1, keepdim=True).clamp(min=1e-9)
+    return (weight / scale).round().clamp(-1, 1), scale
+
+
+class TernaryLinear(nn.Linear):
+    """Computes with ternary weights, while training nudges the precise ones behind them."""
+
+    def forward(self, x):
+        signs, scale = ternarize(self.weight)
+        return F.linear(x, self.weight + (signs * scale - self.weight).detach())
+
+
 class Block(nn.Module):
     def __init__(self, c: ModelConfig):
         super().__init__()
         self.heads, self.dropout = c.heads, c.dropout
         self.norm1, self.norm2 = nn.RMSNorm(c.dim, eps=1e-6), nn.RMSNorm(c.dim, eps=1e-6)
-        self.qkv = nn.Linear(c.dim, 3 * c.dim, bias=False)
-        self.out = nn.Linear(c.dim, c.dim, bias=False)
-        self.up = nn.Linear(c.dim, 2 * c.hidden, bias=False)
-        self.down = nn.Linear(c.hidden, c.dim, bias=False)
+        linear = TernaryLinear if c.ternary else nn.Linear
+        self.qkv = linear(c.dim, 3 * c.dim, bias=False)
+        self.out = linear(c.dim, c.dim, bias=False)
+        self.up = linear(c.dim, 2 * c.hidden, bias=False)
+        self.down = linear(c.hidden, c.dim, bias=False)
 
     def forward(self, x, cos, sin, cache=None):
         batch, time, dim = x.shape

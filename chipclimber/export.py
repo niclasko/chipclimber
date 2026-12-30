@@ -2,6 +2,7 @@
 
 Layout: uint32 header size, JSON header (padded to 4 bytes), then every tensor in header order as
 float32 row scales followed by int8 rows (padded to 4 bytes). Vectors are stored as plain float32.
+Ternary matrices pack five weights into each byte, as the digits of a base-3 number.
 """
 
 from __future__ import annotations
@@ -14,7 +15,13 @@ from pathlib import Path
 import numpy as np
 
 from . import tokenizer as tk
-from .model import load
+from .model import load, ternarize
+
+
+def pack(signs: np.ndarray) -> bytes:
+    digits = signs.astype(np.int64).ravel() + 1
+    digits = np.pad(digits, (0, -len(digits) % 5)).reshape(-1, 5)
+    return (digits @ 3 ** np.arange(5)).astype(np.uint8).tobytes()
 
 
 def export(checkpoint: Path, target: Path, games: Path | None = None) -> int:
@@ -25,6 +32,12 @@ def export(checkpoint: Path, target: Path, games: Path | None = None) -> int:
         tensors.append({"name": name, "shape": list(array.shape)})
         if array.ndim == 1:
             blobs.append(array.astype("<f4").tobytes())
+            continue
+        if model.config.ternary and name.startswith("blocks."):
+            tensors[-1]["ternary"] = True
+            signs, scale = (part.numpy() for part in ternarize(tensor.float()))
+            rows = pack(signs)
+            blobs += [scale.astype("<f4").tobytes(), rows + b"\0" * (-len(rows) % 4)]
             continue
         scale = np.abs(array).max(1, keepdims=True).clip(1e-9) / 127
         rows = np.round(array / scale).astype(np.int8).tobytes()

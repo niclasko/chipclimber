@@ -1,13 +1,15 @@
-// Loads the model once, then composes and renders songs bar by bar off the main thread.
-import { parseModel, Transformer, compose } from "./engine.js?v=8";
-import { Synth } from "./synth.js?v=8";
+// Loads each model once, when it is first asked for, then composes and renders songs bar by bar off the main thread.
+import { parseModel, Transformer, compose } from "./engine.js?v=9";
+import { byId } from "./cartridges.js?v=9";
+import { Synth } from "./synth.js?v=9";
 
-let model, transformer;
+const carts = {};
 let current = 0;
 
-async function load() {
-  const response = await fetch("model.bin?v=8");
-  if (!response.ok) throw new Error(`model.bin returned HTTP ${response.status}`);
+async function load(cart) {
+  const { file } = byId(cart);
+  const response = await fetch(file);
+  if (!response.ok) throw new Error(`${file} returned HTTP ${response.status}`);
   const total = Number(response.headers.get("content-length")) || 0;
   const reader = response.body.getReader();
   const chunks = [];
@@ -17,7 +19,7 @@ async function load() {
     if (done) break;
     chunks.push(value);
     loaded += value.length;
-    postMessage({ type: "loading", share: total ? Math.min(1, loaded / total) : 0 });
+    postMessage({ type: "loading", cart, share: total ? Math.min(1, loaded / total) : 0 });
   }
   const bytes = new Uint8Array(loaded);
   let at = 0;
@@ -25,17 +27,25 @@ async function load() {
     bytes.set(chunk, at);
     at += chunk.length;
   }
-  model = parseModel(bytes.buffer);
-  transformer = new Transformer(model, 2);
-  postMessage({ type: "ready", games: model.games, steps: model.steps });
+  const model = parseModel(bytes.buffer);
+  const transformer = new Transformer(model, 2);
+  postMessage({ type: "ready", cart, games: model.games });
+  return { model, transformer };
 }
 
-const ready = load().catch((error) => postMessage({ type: "error", message: error.message }));
+// A failed download is forgotten, so choosing the cartridge again retries it.
+const insert = (cart) => (carts[cart] ??= load(cart).catch((error) => {
+  delete carts[cart];
+  postMessage({ type: "error", cart, message: error.message });
+}));
 
 onmessage = async ({ data }) => {
+  if (data.type === "load") return insert(data.cart);
   const id = (current = data.id);
-  await ready;
-  if (!model || data.type !== "compose") return;
+  if (data.type !== "compose") return;
+  const loaded = await insert(data.cart);
+  if (!loaded || id !== current) return;
+  const { model, transformer } = loaded;
   const synth = new Synth(data.sampleRate, model.steps[data.controls.tempo]);
   let index = 0;
   // Reports what the model writes as it goes, a few tokens at a time.

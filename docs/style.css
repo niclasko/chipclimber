@@ -61,6 +61,7 @@ h1 span:first-child { color: var(--gold); text-shadow: 0 0.09em 0 var(--ember), 
 
 /* A bordered text box with notched pixel corners. */
 #panel {
+  position: relative;
   width: min(720px, calc(100vw - 24px));
   margin: auto 12px 14px;
   padding: 18px;
@@ -71,6 +72,25 @@ h1 span:first-child { color: var(--gold); text-shadow: 0 0.09em 0 var(--ember), 
     0 calc(-2 * var(--px)) 0 0 var(--night), 0 calc(2 * var(--px)) 0 0 var(--night),
     calc(-2 * var(--px)) 0 0 0 var(--night), calc(2 * var(--px)) 0 0 0 var(--night);
 }
+
+/* The console stands on the panel, next to the climbers. */
+.pixels { position: static; z-index: auto; display: block; }
+#console { position: absolute; right: 14px; bottom: calc(100% + var(--px)); display: flex; align-items: flex-end; gap: 8px; padding: 4px 6px 0; background: none; box-shadow: none; font-size: 9px; }
+#console:hover:not(:disabled), #console:active:not(:disabled) { background: none; box-shadow: none; }
+#cart-name { margin-bottom: 8px; padding: 3px 7px; background: var(--night); color: var(--gold); }
+#console:hover #cart-name { color: var(--ink); }
+#console-screen { width: 132px; height: 93px; }
+.climbing #console { display: none; }
+#carts { display: grid; gap: 12px; }
+.cart { display: flex; align-items: center; gap: 20px; width: 100%; padding: 14px; text-align: left; }
+.cart canvas { flex: none; width: 80px; height: 96px; }
+.cart .about > * { display: block; }
+.cart strong { font-size: 12px; font-weight: 400; }
+.cart .size { margin: 4px 0 8px; font-size: 9px; color: var(--ice); }
+.cart .line { font-size: 9px; }
+.cart[aria-pressed="true"] { background: #14205a; box-shadow: inset 0 0 0 var(--px) var(--gold); }
+.cart[aria-pressed="true"] strong { color: var(--gold); }
+.cart[aria-pressed="true"] .size::after { content: " - in the console"; color: var(--gold); }
 
 label { display: block; }
 .row { display: flex; gap: 12px; margin-top: 10px; }
@@ -193,7 +213,7 @@ footer p a { color: var(--gold); }
 footer a { padding: 4px 6px; background: var(--night); color: var(--ink); }
 
 #about-open { padding: 4px 6px; background: var(--night); box-shadow: none; font-size: 10px; text-decoration: underline; }
-#about {
+.box {
   width: min(560px, calc(100vw - 32px));
   padding: 22px;
   border: var(--px) solid var(--ink);
@@ -202,8 +222,8 @@ footer a { padding: 4px 6px; background: var(--night); color: var(--ink); }
   color: var(--ink);
   font-size: 11px;
 }
-#about::backdrop { background: rgb(5 5 28 / 75%); }
-#about h2 { margin: 0 0 18px; font-size: 16px; font-weight: 400; text-align: center; color: var(--gold); }
+.box::backdrop { background: rgb(5 5 28 / 75%); }
+.box h2 { margin: 0 0 18px; font-size: 16px; font-weight: 400; text-align: center; color: var(--gold); }
 .card { display: flex; gap: 20px; align-items: center; }
 #portrait { position: static; z-index: 0; flex: none; width: 128px; height: 128px; background: #1b2f7d; border: var(--px) solid var(--ice); }
 #about dl { display: grid; grid-template-columns: auto; gap: 0; margin: 0; }
@@ -211,13 +231,23 @@ footer a { padding: 4px 6px; background: var(--night); color: var(--ink); }
 #about dd { margin: 0 0 6px; }
 #about .links { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 #about .links a { color: var(--gold); }
-#about .back { margin-bottom: 0; text-align: center; }
+.box .back { margin-bottom: 0; text-align: center; }
+
+/* On low screens the console shrinks, and keeps clear of the title. */
+@media (max-height: 1000px) and (min-width: 561px) {
+  header { min-height: 172px; }
+  #console-screen { width: 88px; height: 62px; }
+}
 
 @media (max-width: 560px) {
   header { min-height: 220px; } /* room for the climbers above the panel */
   #panel { display: flex; flex-direction: column; padding: 14px; }
   #player { order: 1; }
   #settings { order: 2; grid-template-columns: 1fr; gap: 5px; }
+  #console { right: 6px; padding: 2px 4px 0; font-size: 8px; }
+  #console-screen { width: 88px; height: 62px; }
+  .cart { gap: 14px; padding: 10px; }
+  .cart canvas { width: 60px; height: 72px; }
   #form > label { font-size: 10px; }
   .row { gap: 8px; }
   #play { min-width: 84px; padding: 12px 8px; }
@@ -243,7 +273,7 @@ body.climbing { touch-action: manipulation; user-select: none; }
 
 #share { margin-left: 0; }
   #copy { min-width: 90px; }
-  #about { padding: 16px; }
+  .box { padding: 16px; }
   #portrait { width: 80px; height: 80px; }
   .card { gap: 14px; }
   #hint { flex-basis: 100%; order: 1; }

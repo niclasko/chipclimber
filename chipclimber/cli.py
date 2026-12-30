@@ -84,6 +84,8 @@ def main() -> None:
     p.add_argument("--context", type=int, default=1536)
     p.add_argument("--device", default="auto")
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--ternary", action="store_true", help="only use the weights -1, 0 and +1")
+    p.add_argument("--start-from", type=Path, help="begin with the weights of this checkpoint")
     p.add_argument("--resume", action="store_true", help="continue an interrupted run")
 
     p = command("generate", "write new songs as MIDI files")
@@ -138,7 +140,7 @@ def main() -> None:
 
         if not (args.data / "tokens.npz").exists():
             prepare(args.data)
-        size = ("dim", "layers", "heads", "hidden", "dropout", "context")
+        size = ("dim", "layers", "heads", "hidden", "dropout", "context", "ternary")
         train(
             args.data,
             args.checkpoint.parent,
@@ -148,6 +150,7 @@ def main() -> None:
             args.device,
             args.seed,
             args.resume,
+            args.start_from,
             **{name: getattr(args, name) for name in size},
         )
     elif args.command == "generate":

@@ -13,7 +13,7 @@ import torch.nn.functional as F
 
 from . import data
 from . import tokenizer as tk
-from .model import ChipClimber, ModelConfig, pick_device, save
+from .model import ChipClimber, ModelConfig, load, pick_device, save
 
 
 def half_precision() -> torch.dtype:
@@ -52,6 +52,7 @@ def train(
     device: str = "auto",
     seed: int = 0,
     resume: bool = False,
+    start_from: Path | None = None,
     **size,
 ) -> Path:
     where = pick_device(device)
@@ -59,6 +60,8 @@ def train(
     on_gpu = where.type == "cuda"
     config = ModelConfig(vocab=len(tk.VOCAB), **size)
     model = ChipClimber(config).to(where)
+    if start_from:
+        model.load_state_dict(load(start_from).state_dict())
     parameters = sum(p.numel() for p in model.parameters())
     songs = data.load_split(root, "train")
     batches = data.Batches(songs, config.context, batch, seed)

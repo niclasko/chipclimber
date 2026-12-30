@@ -8,8 +8,8 @@
   <meta name="theme-color" content="#05051c">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%231b2f7d' d='M0 0h8v8H0z'/><path fill='%237fd4ff' d='M3 2h2v1h1v2h1v2H1V5h1V3h1z'/><path fill='%23fff' d='M3 2h2v1h1v1H5v1H4V4H2V3h1z'/></svg>">
   <link rel="preload" href="font.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=8">
-  <script type="module" src="app.js?v=8"></script>
+  <link rel="stylesheet" href="style.css?v=9">
+  <script type="module" src="app.js?v=9"></script>
 </head>
 <body>
   <canvas id="scene" aria-hidden="true"></canvas>
@@ -20,6 +20,10 @@
   </header>
 
   <main id="panel">
+    <button id="console" type="button" aria-haspopup="dialog">
+      <span id="cart-name"></span>
+      <canvas id="console-screen" class="pixels" aria-hidden="true"></canvas>
+    </button>
     <form id="form">
       <label for="prompt">Describe a song. A tiny language model writes it live.</label>
       <div class="row">
@@ -64,7 +68,14 @@
     <p><a href="how.html#story">For my brother Martin and our dad Bobbo. Christmas 1986.</a></p>
     <a href="how.html">How it works</a> <a href="collection.html">Collection</a> <a href="https://github.com/niclasko/chipclimber">Code</a> <button id="about-open" type="button">About</button></footer>
 
-  <dialog id="about" aria-labelledby="about-title">
+  <dialog id="shelf" class="box" aria-labelledby="shelf-title">
+    <h2 id="shelf-title">Choose a cartridge</h2>
+    <p>Each one is a different model, and it runs right here in your browser.</p>
+    <div id="carts"></div>
+    <p class="back"><button id="shelf-close" type="button">Back</button></p>
+  </dialog>
+
+  <dialog id="about" class="box" aria-labelledby="about-title">
     <h2 id="about-title">Player select</h2>
     <div class="card">
       <canvas id="portrait" width="16" height="16" role="img" aria-label="A small climber with a green hat"></canvas>
