@@ -4,7 +4,7 @@ export const CARTRIDGES = [
   {
     id: "original",
     name: "Chipclimber",
-    file: "model.bin?v=11",
+    file: "model.bin?v=12",
     size: "7.7 MB",
     line: "The original. Learned from 3,061 NES songs.",
     shell: { width: 20, main: "#8fa3c8", light: "#dfe9ff", dark: "#4a5a86" },
@@ -28,7 +28,7 @@ export const CARTRIDGES = [
   {
     id: "pocket",
     name: "Pocket Climber",
-    file: "pocket.bin?v=11",
+    file: "pocket.bin?v=12",
     size: "1.8 MB",
     line: "As many weights as the original, but nearly all are just -1, 0 or +1.",
     shell: { width: 16, main: "#f8b800", light: "#ffe08a", dark: "#a86c00" },
@@ -52,7 +52,7 @@ export const CARTRIDGES = [
   {
     id: "world",
     name: "World Tour",
-    file: "world.bin?v=11",
+    file: "world.bin?v=12",
     size: "7.7 MB",
     line: "Studied 10,110 public domain scores first, mostly classical, then the NES songs.",
     shell: { width: 20, main: "#00a844", light: "#9af0a0", dark: "#00542a" },
@@ -76,7 +76,7 @@ export const CARTRIDGES = [
   {
     id: "world-pocket",
     name: "World Tour Pocket",
-    file: "world-pocket.bin?v=11",
+    file: "world-pocket.bin?v=12",
     size: "1.8 MB",
     line: "World Tour with nearly every weight at -1, 0 or +1.",
     shell: { width: 16, main: "#00a844", light: "#9af0a0", dark: "#00542a" },

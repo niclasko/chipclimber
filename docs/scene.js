@@ -255,9 +255,11 @@ export class Scene {
       }
       if (floor >= 0) this.drawNumber(g, floor + 1, middle - half - 2, y);
     }
-    // The equalizer: four crystals that react to the four voices.
+    // The equalizer: four crystals that react to the four voices. On narrow screens the console stands
+    // on the right, so there they move to the left.
+    const left = (this.half - 40) * this.scale < 320 ? 16 - this.half : this.half - 40;
     ["#f8b800", "#58d854", "#3cbcfc", "#f85898"].forEach((color, i) => {
-      const x = middle + this.half - 40 + i * 9;
+      const x = middle + left + i * 9;
       const y = screenY(Math.floor(position) * FLOOR);
       const tall = 2 + Math.round(this.bump[i] * 20);
       g.fillStyle = color;
