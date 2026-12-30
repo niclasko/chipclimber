@@ -7,9 +7,9 @@
   <meta name="description" content="How a 7.6M parameter transformer learns to write NES-style chiptunes, with everything needed to reproduce it.">
   <meta name="theme-color" content="#05051c">
   <link rel="preload" href="font.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="how.css?v=9">
-  <script type="module" src="how.js?v=9"></script>
-  <script type="module" src="room.js?v=9"></script>
+  <link rel="stylesheet" href="how.css?v=10">
+  <script type="module" src="how.js?v=10"></script>
+  <script type="module" src="room.js?v=10"></script>
 </head>
 <body>
   <nav><a href="./">Play</a> <a href="https://github.com/niclasko/chipclimber">Code</a> <a href="https://huggingface.co/niclasko/chipclimber">Model</a></nav>
@@ -190,21 +190,22 @@
     </section>
 
     <section>
-      <h2><span>Side quest</span> A pocket-sized brain</h2>
-      <p>The console on the front page takes cartridges, and each one is a different model. <strong>Pocket Climber</strong> has as many parameters as the original, but nearly all of them may only be -1, 0 or +1. So instead of multiplying, a computer could simply subtract, skip or add. The idea comes from <a href="https://arxiv.org/abs/2406.02528">research on language models that use far less energy</a>. We borrowed the weights and kept the attention.</p>
-      <p>Five such numbers fit in one byte, so the download shrinks from 7.7 to 1.8 MB. Simply rounding the finished model ruined it. Letting it practise for 20 more minutes with the rounded weights brought it back:</p>
+      <h2><span>Side quest</span> Choose your cartridge</h2>
+      <p>The console on the front page takes cartridges, and each one is a different model. Swap while a song plays, and you hear the same request from another one.</p>
+      <p><strong>Pocket Climber: a smaller download.</strong> Here nearly every parameter must be -1, 0 or +1. Five of those fit in one byte, so 7.7 MB becomes 1.8. Rounding the finished model this roughly ruins it: the loss jumps from 1.00 to 1.45. The trick is to round first and then let it practise, 20 minutes in our case. The idea comes from <a href="https://arxiv.org/abs/2406.02528">research on language models that need far less energy</a>.</p>
+      <p><strong>World Tour: a wider education.</strong> Above we guessed that 3,061 songs are too few. So this model first spent 25 minutes on <a href="collection.html#world">10,110 public domain scores</a>, from Bach to old hymns, rearranged for the four voices. Only then did it practise on the NES songs, for 40 minutes. <strong>World Tour Pocket</strong> is the same model after the rounding trick.</p>
       <table>
-        <tr><th></th><td>Original</td><td>Pocket</td></tr>
-        <tr><th>Loss on games it never saw</th><td>0.99</td><td>0.96</td></tr>
-        <tr><th>Loss if just rounded, without practice</th><td></td><td>1.45</td></tr>
-        <tr><th>Bars that bring back a melody</th><td>21%</td><td>21%</td></tr>
-        <tr><th>Our music theory score</th><td>74%</td><td>71%</td></tr>
-        <tr><th>Exact key as asked</th><td>51%</td><td>53%</td></tr>
+        <tr><th>Cartridge</th><td>Download</td><td>Loss</td><td>Themes</td></tr>
+        <tr><th>Chipclimber</th><td>7.7 MB</td><td>0.99</td><td>21%</td></tr>
+        <tr><th>Pocket Climber</th><td>1.8 MB</td><td>0.96</td><td>21%</td></tr>
+        <tr><th>World Tour</th><td>7.7 MB</td><td>0.92</td><td>19%</td></tr>
+        <tr><th>World Tour Pocket</th><td>1.8 MB</td><td>0.89</td><td>15%</td></tr>
       </table>
-      <p>So a model a quarter of the size guesses the next note slightly better, while the songs score about the same. Some of that gain may simply come from the extra practice. Swap cartridges while a song plays and you hear the same request from the other model.</p>
+      <p>Loss is the surprise at games it never saw, so lower is better. Themes is how much of a song brings back an earlier melody, 41% in real songs.</p>
+      <p>All three newcomers guess the next note better than the original. Yet none brings its melodies back more often, and our music theory score even runs the other way: 74% for the original, then 72% for World Tour, 71% for Pocket Climber and 69% for World Tour Pocket. So guessing the next note well is not the same as building a good song. That puzzle is still open, so let your ears decide.</p>
       <details>
         <summary>Exact settings</summary>
-        <p>In each matrix row, a weight w becomes a · clamp(round(w / a), -1, 1), where a is the average of |w| in that row. Precise weights are kept during training and nudged as if there were no rounding (a straight-through estimator). The token table stays at 8 bits. Same training settings as in stage 5, starting from the original. In a 4-minute trial, starting from scratch reached a loss of 2.7, and starting from the original 1.0. The rounded and practised losses in the table come from the validation and test games, 1.45 and 0.96. Your browser still multiplies, so here it saves download size, not energy.</p>
+        <p>In each matrix row, a weight w becomes a · clamp(round(w / a), -1, 1), where a is the average of |w| in that row. Training nudges precise weights kept behind the rounded ones (a straight-through estimator), with the settings from stage 5. The token table stays at 8 bits. The research also replaces attention, which we kept. Your browser still multiplies, so here the trick saves download, not energy. All newcomers also trained longer than the original, which explains part of their lower loss. For World Tour, the highest line of each score became the melody, the lowest the bass and the next highest the second pulse. We used pieces with two or four beats per bar from <a href="https://zenodo.org/records/14984509">PDMX</a>. The losses in the table are from the test games, those in the text from the validation games.</p>
       </details>
     </section>
 

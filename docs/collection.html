@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The collection: what Chipclimber learned from</title>
-  <meta name="description" content="Browse the NES soundtracks Chipclimber learned from, and make a new song in the style of any of them.">
+  <meta name="description" content="Browse the music Chipclimber learned from, and make a new song in the style of any of them.">
   <meta name="theme-color" content="#05051c">
   <link rel="preload" href="font.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="how.css?v=9">
-  <script type="module" src="collection.js?v=9"></script>
+  <link rel="stylesheet" href="how.css?v=10">
+  <script type="module" src="collection.js?v=10"></script>
 </head>
 <body>
   <nav><a href="./">Play</a> <a href="how.html">How it works</a></nav>
@@ -19,13 +19,17 @@
   </header>
 
   <main>
-    <label for="search" class="find">Find a game or a song</label>
+    <div class="tabs" role="group" aria-label="Collection">
+      <button type="button" data-shelf="nes">NES songs</button>
+      <button type="button" data-shelf="world">World Tour</button>
+    </div>
+    <label for="search" class="find" id="find">Find a game or a song</label>
     <input id="search" type="search" autocomplete="off" spellcheck="false" placeholder="ice climber">
     <p id="found" role="status"></p>
     <div id="now" hidden><span id="playing"></span> <button id="stop" type="button">Stop</button></div>
     <div id="games"></div>
   </main>
 
-  <footer>Titles and measurements come from <a href="https://github.com/chrisdonahue/nesmdb">NES-MDB</a>. The music belongs to its composers and publishers. A fan project, not affiliated with Nintendo.</footer>
+  <footer>Titles and measurements come from <a href="https://github.com/chrisdonahue/nesmdb">NES-MDB</a>. That music belongs to its composers and publishers. The World Tour scores come from <a href="https://zenodo.org/records/14984509">PDMX</a> by Phillip Long, Zachary Novack, Taylor Berg-Kirkpatrick and Julian McAuley (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), marked as public domain by the people who shared them. A fan project, not affiliated with Nintendo.</footer>
 </body>
 </html>

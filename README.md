@@ -24,7 +24,7 @@ chipclimber generate --scene boss --mode minor --energy frantic --bpm 160
 | `chipclimber evaluate` | Scores the model on unseen games and checks for copied melodies |
 | `chipclimber export` | Writes the browser model to `docs/model.bin` |
 | `chipclimber words` | Relearns the word table in `docs/words.json` (needs `pip install model2vec`) |
-| `chipclimber collection` | Rebuilds the song list in `docs/collection.json` (titles and measurements, no music) |
+| `chipclimber collection` | Rebuilds the song lists in `docs/collection.json` and `docs/scores.json` (titles and measurements, no music) |
 | `chipclimber serve` | Runs the web app at http://localhost:8000. Its collection page can also play the original songs, from your own copy of the dataset |
 
 ### Cartridges
@@ -37,6 +37,17 @@ Pocket Climber is the original trained further with only the weights -1, 0 and +
 chipclimber train --ternary --minutes 20 --start-from runs/chipclimber/best.pt --checkpoint runs/pocket/best.pt
 chipclimber export --checkpoint runs/pocket/best.pt --out docs/pocket.bin
 ```
+
+World Tour learned from 10,110 public domain scores before the NES songs. Put `PDMX.csv` and the unpacked `mid` folder from [PDMX](https://zenodo.org/records/14984509) in `data/pdmx`, then:
+
+```
+chipclimber scores
+chipclimber train --data data/pdmx --minutes 25 --checkpoint runs/scores/best.pt
+chipclimber train --minutes 40 --start-from runs/scores/best.pt --checkpoint runs/world/best.pt
+chipclimber export --checkpoint runs/world/best.pt --out docs/world.bin
+```
+
+World Tour Pocket is made from it in the same way as Pocket Climber.
 
 ### Tune it on the greatest hits
 
@@ -87,7 +98,7 @@ tests/         run with: pytest
 
 ## Data and credits
 
-Trained on [NES-MDB](https://github.com/chrisdonahue/nesmdb) by Chris Donahue, Huanru Henry Mao and Julian McAuley: transcriptions of soundtracks from 397 NES games. Those compositions belong to their owners and are not included here. The code is MIT licensed. The pixel font is Press Start 2P, under the SIL Open Font License.
+Trained on [NES-MDB](https://github.com/chrisdonahue/nesmdb) by Chris Donahue, Huanru Henry Mao and Julian McAuley: transcriptions of soundtracks from 397 NES games. Those compositions belong to their owners and are not included here. The World Tour scores come from [PDMX](https://zenodo.org/records/14984509) by Phillip Long, Zachary Novack, Taylor Berg-Kirkpatrick and Julian McAuley ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The code is MIT licensed. The pixel font is Press Start 2P, under the SIL Open Font License.
 
 This is a fan project and is not affiliated with or endorsed by Nintendo.
 

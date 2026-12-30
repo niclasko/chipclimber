@@ -1,4 +1,4 @@
-"""Command line: chipclimber prepare | train | generate | evaluate | export | words | collection | serve.
+"""Command line: chipclimber prepare | scores | train | generate | evaluate | export | words | collection | serve.
 
 To fine-tune on the best-loved tunes: studio, or its steps: hits | compare.
 """
@@ -27,12 +27,16 @@ class _Handler(http.server.SimpleHTTPRequestHandler):
         if not url.path.startswith("/local/"):
             return super().do_GET()
         from .collection import original
+        from .scores import arranged
 
         found = None
         if url.path == "/local/ping" and (self.data / "nesmdb_midi").exists():
             found = True
         elif url.path == "/local/song":
             found = original(self.data, parse_qs(url.query).get("name", [""])[0])
+        elif url.path == "/local/score" and (self.data / "pdmx" / "tokens.npz").exists():
+            index = parse_qs(url.query).get("name", [""])[0]
+            found = arranged(self.data / "pdmx", int(index)) if index.isdecimal() else None
         if found is None:
             return self.send_error(404)
         body = json.dumps(found).encode()
@@ -71,6 +75,8 @@ def main() -> None:
         return sub
 
     command("prepare", "download and tokenize the dataset")
+
+    command("scores", "rearrange the public domain scores in data/pdmx for the four voices")
 
     p = command("train", "train a model within a time budget")
     p.add_argument("--minutes", type=float, default=45)
@@ -134,6 +140,10 @@ def main() -> None:
         from .data import prepare
 
         prepare(args.data)
+    elif args.command == "scores":
+        from .scores import prepare
+
+        prepare(args.data / "pdmx")
     elif args.command == "train":
         from .data import prepare
         from .train import train
@@ -198,6 +208,11 @@ def main() -> None:
 
         games, songs = write_collection(args.data, Path("docs/collection.json"))
         print(f"docs/collection.json: {songs} songs from {games} games")
+        if (args.data / "pdmx" / "names.json").exists():
+            from . import scores
+
+            composers, songs = scores.write_collection(args.data / "pdmx", Path("docs/scores.json"))
+            print(f"docs/scores.json: {songs} scores by {composers} composers")
     elif args.command == "serve":
         _Handler.data = args.data
         handler = functools.partial(_Handler, directory="docs")

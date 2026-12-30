@@ -1,5 +1,5 @@
 // The options menu. It shows what the words did, and lets you overrule any of it by hand.
-import { ENERGIES, SCENES, tempoToBpm } from "./prompt.js?v=9";
+import { ENERGIES, SCENES, tempoToBpm } from "./prompt.js?v=10";
 
 const FIELDS = [
   { name: "mode", label: "Mood", options: [["minor", "Sad"], ["major", "Happy"]] },

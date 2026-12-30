@@ -1,10 +1,25 @@
 // Browse the training songs. The originals can only be heard when the page runs on your own computer,
 // where `chipclimber serve` reads them from the downloaded dataset.
-import { tempoToBpm } from "./prompt.js?v=9";
-import { Synth } from "./synth.js?v=9";
+import { tempoToBpm } from "./prompt.js?v=10";
+import { Synth } from "./synth.js?v=10";
 
 const $ = (id) => document.getElementById(id);
-const FAVOURITE = "Ice Climber";
+// Each shelf is the music one cartridge learned from first.
+const SHELVES = {
+  nes: {
+    file: "collection.json?v=10", local: "song", first: "Ice Climber", all: true,
+    groups: "games", songs: "songs", listen: "Original", find: "Find a game or a song", example: "ice climber", tip: "Try part of a name, like \"zelda\" or \"boss\".",
+    intro: (count) => `The model learned to write music from ${count} of these songs. Songs marked "never seen" were kept aside to test it, and those marked "left out" had no steady beat or were duplicates. Pick one, and the model writes a new song with the same mood, speed and feel. `
+      + (canListen ? "This page runs on your own computer, so you can also play the originals." : "The originals belong to their owners, so you can browse them here but not hear them."),
+  },
+  world: {
+    file: "scores.json?v=10", local: "score", cart: "world",
+    groups: "composers", songs: "pieces", listen: "Listen", find: "Find a composer or a piece", example: "bach", tip: "Try part of a name, like \"bach\" or \"waltz\".",
+    intro: () => `Before the NES songs, the World Tour cartridge studied 10,110 public domain scores, rearranged for four voices. Many are hymns, choir pieces and old dance tunes. Pick one, and World Tour writes a new NES song with the same mood, speed and feel. `
+      + (canListen ? "This page runs on your own computer, so you can also hear them as the model did." : "Titles are as the people who shared them wrote them."),
+  },
+};
+let shelf = SHELVES.nes;
 const STATUS = ["left out", "never seen", ""];
 const MOST_SHOWN = 60;
 const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
@@ -22,7 +37,7 @@ async function listen(name, title) {
   audio.resume();
   silence();
   const wanted = (source = audio.createBufferSource());
-  const response = await fetch(`local/song?name=${encodeURIComponent(name)}`);
+  const response = await fetch(`local/${shelf.local}?name=${encodeURIComponent(name)}`);
   if (!response.ok || wanted !== source) return;
   const notes = (await response.json()).map(([voice, start, length, pitch, volume, duty, envelope]) => (
     { voice, start, length, pitch, volume, duty, envelope }));
@@ -42,7 +57,7 @@ async function listen(name, title) {
   source.connect(audio.destination);
   source.onended = () => wanted === source && silence();
   source.start();
-  $("playing").textContent = `Original: ${title}`;
+  $("playing").textContent = `${shelf.cart ? "Rearranged" : "Original"}: ${title}`;
   $("now").hidden = false;
 }
 
@@ -59,11 +74,12 @@ function trackRow(game, fields, [name, title, status, ...values]) {
   if (STATUS[status]) facts.push(STATUS[status]);
   if (traits.scene === "any") delete traits.scene;
   const query = new URLSearchParams({ like: `${game}: ${title}`, ...traits });
+  if (shelf.cart) query.set("cart", shelf.cart);
   const row = element("li", {},
     element("span", { className: "title", textContent: title }),
     element("span", { className: "facts", textContent: facts.join(", ") }),
     element("a", { href: `./#${query}`, textContent: "Make one like it" }));
-  if (canListen) row.append(element("button", { type: "button", textContent: "Original", onclick: () => listen(name, `${game}, ${title}`) }));
+  if (canListen) row.append(element("button", { type: "button", textContent: shelf.listen, onclick: () => listen(name, `${game}, ${title}`) }));
   return row;
 }
 
@@ -87,24 +103,46 @@ function show({ games, fields }) {
       if (some.length) matches.push([game, some]);
     }
   }
-  if (!wanted) matches.sort(([a], [b]) => (b === FAVOURITE) - (a === FAVOURITE)); // where it all started
+  if (!wanted) matches.sort(([a], [b]) => (b === shelf.first) - (a === shelf.first)); // where it all started
   const songs = matches.reduce((sum, [, tracks]) => sum + tracks.length, 0);
-  $("found").textContent = !matches.length ? "Nothing found. Try part of a name, like \"zelda\" or \"boss\"."
-    : `${songs.toLocaleString("en")} songs in ${matches.length} games${matches.length > MOST_SHOWN && wanted ? `, showing ${MOST_SHOWN}` : ""}`;
-  $("games").replaceChildren(...(wanted ? matches.slice(0, MOST_SHOWN) : matches).map(([game, tracks]) => (
-    gameBox(game, tracks, fields, wanted ? matches.length <= 5 : game === FAVOURITE))));
+  const cut = matches.length > MOST_SHOWN && (wanted || !shelf.all);
+  $("found").textContent = !matches.length ? `Nothing found. ${shelf.tip}`
+    : `${songs.toLocaleString("en")} ${shelf.songs}, ${matches.length.toLocaleString("en")} ${shelf.groups}${cut ? `, showing ${MOST_SHOWN}. Search to find the rest.` : ""}`;
+  $("games").replaceChildren(...(cut ? matches.slice(0, MOST_SHOWN) : matches).map(([game, tracks]) => (
+    gameBox(game, tracks, fields, wanted ? matches.length <= 5 : game === shelf.first))));
 }
 
-async function start() {
-  const response = await fetch("collection.json?v=9");
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const data = await response.json();
-  if (isLocal) canListen = await fetch("local/ping").then((r) => r.ok, () => false);
-  const all = Object.values(data.games).flat();
-  const trained = all.filter(([, , status]) => status === 2).length;
-  $("intro").textContent = `The model learned to write music from ${trained.toLocaleString("en")} of these songs. Songs marked "never seen" were kept aside to test it, and those marked "left out" had no steady beat or were duplicates. Pick one, and the model writes a new song with the same mood, speed and feel. `
-    + (canListen ? "This page runs on your own computer, so you can also play the originals." : "The originals belong to their owners, so you can browse them here but not hear them.");
-  $("search").oninput = () => show(data);
-  show(data);
+async function open(name) {
+  const chosen = (shelf = SHELVES[name]);
+  silence();
+  for (const tab of document.querySelectorAll("[data-shelf]")) tab.setAttribute("aria-pressed", tab.dataset.shelf === name);
+  $("find").textContent = chosen.find;
+  $("search").placeholder = chosen.example;
+  $("search").value = "";
+  try {
+    if (!chosen.data) {
+      $("intro").textContent = "Loading...";
+      $("found").textContent = "";
+      $("games").replaceChildren();
+      const response = await fetch(chosen.file);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      chosen.data = await response.json();
+    }
+    if (chosen !== shelf) return; // another tab was opened meanwhile
+    const trained = Object.values(chosen.data.games).flat().filter(([, , status]) => status === 2).length;
+    $("intro").textContent = chosen.intro(trained.toLocaleString("en"));
+    show(chosen.data);
+  } catch (error) {
+    if (chosen === shelf) $("intro").textContent = `The collection could not load (${error.message}). Reload the page to try again.`;
+  }
 }
-start().catch((error) => ($("intro").textContent = `The collection could not load (${error.message}). Reload the page to try again.`));
+
+$("search").oninput = () => shelf.data && show(shelf.data);
+for (const tab of document.querySelectorAll("[data-shelf]")) {
+  tab.onclick = () => {
+    history.replaceState(null, "", tab.dataset.shelf === "nes" ? "collection.html" : `#${tab.dataset.shelf}`);
+    open(tab.dataset.shelf);
+  };
+}
+if (isLocal) canListen = await fetch("local/ping").then((r) => r.ok, () => false);
+open(location.hash === "#world" ? "world" : "nes");

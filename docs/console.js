@@ -1,6 +1,6 @@
 // The game console on top of the panel. The cartridge sticking out of it is the model in use, and
 // pressing it opens the shelf with the others. An original design, drawn from code.
-import { CARTRIDGES } from "./cartridges.js?v=9";
+import { CARTRIDGES } from "./cartridges.js?v=10";
 
 const WIDE = 20, TALL = 24; // the room one cartridge takes
 const CONSOLE = { width: 44, height: 31, slot: 19 }; // the slot is where the cartridge disappears
