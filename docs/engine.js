@@ -58,6 +58,8 @@ export function parseModel(buffer) {
   return { ...header, weights, kernel, allocate };
 }
 
+const STORY = ["theme", "bass", "rhythm", "build"];
+
 function normalize(out, x, gain) {
   let sum = 0;
   for (let i = 0; i < x.length; i++) sum += x[i] * x[i];
@@ -71,6 +73,7 @@ export class Transformer {
     const { dim, heads, hidden, layers, context, vocab } = model.config;
     const { allocate } = model;
     this.config = model.config;
+    this.controls = model.controls;
     this.weights = model.weights;
     this.kernel = model.kernel;
     this.headDim = dim / heads;
@@ -90,10 +93,12 @@ export class Transformer {
       logits: allocate(vocab),
     }));
     this.length = 0;
+    this.cue = null; // what Recall says comes next, for models that listen to it
   }
 
   reset() {
     this.length = 0;
+    this.cue = null;
   }
 
   // lane[out] = weights[name] x lane[input], for every lane
@@ -143,6 +148,28 @@ export class Transformer {
     }
   }
 
+  // Keeps the story labels from the start of the song in view all along. Mirrors remind() in chipclimber/model.py.
+  remind(tokens, position, add) {
+    const { dim } = this.config;
+    const last = this.controls.length;
+    if (position <= last) {
+      this.lanes.forEach((lane, i) => {
+        if (position === 0) lane.wishes = new Float32Array(dim);
+        else if (STORY.includes(this.controls[position - 1])) {
+          for (let k = 0; k < dim; k++) lane.wishes[k] += this.weights["embed.weight"][tokens[i] * dim + k];
+        }
+      });
+    }
+    if (position < last) return;
+    if (position === last) {
+      for (const lane of this.lanes) lane.normed.set(lane.wishes);
+      this.multiply("projected", "reminder.weight", "normed", dim, dim);
+      for (const lane of this.lanes) lane.wishes = lane.projected.slice();
+    }
+    for (const lane of this.lanes) lane.projected.set(lane.wishes);
+    this.lanes.forEach(add);
+  }
+
   // Feed one token per sequence and get the logits for the next one, also per sequence.
   step(...tokens) {
     const { dim, hidden, layers, vocab } = this.config;
@@ -157,6 +184,12 @@ export class Transformer {
     const add = ({ x, projected }) => {
       for (let i = 0; i < dim; i++) x[i] += projected[i];
     };
+    if (this.cue !== null && weights["cue.weight"]) {
+      for (const lane of lanes) lane.normed.set(weights["embed.weight"].subarray(this.cue * dim, (this.cue + 1) * dim));
+      this.multiply("projected", "cue.weight", "normed", dim, dim);
+      lanes.forEach(add);
+    }
+    if (weights["reminder.weight"]) this.remind(tokens, position, add);
     for (let layer = 0; layer < layers; layer++) {
       const name = `blocks.${layer}.`;
       for (const lane of lanes) normalize(lane.normed, lane.x, weights[name + "norm1.weight"]);
@@ -179,13 +212,66 @@ export class Transformer {
   }
 }
 
+const PLAN_BARS = 32;
+const readTokens = (vocab) =>
+  vocab.map((text) => {
+    const [kind, ...rest] = text.split("_");
+    return { kind, value: rest.join("_"), voice: VOICES.indexOf(kind) };
+  });
+const wrap = (bar) => ((bar % PLAN_BARS) + PLAN_BARS) % PLAN_BARS;
+
+// While a bar is meant to return, points at what came next in the bar it returns to.
+// Same as Recall in chipclimber/plan.py.
+export class Recall {
+  constructor(vocab) {
+    this.tokens = readTokens(vocab);
+    this.nextBar = vocab.indexOf("BAR");
+    this.bars = [];
+    this.source = null;
+    this.next = this.position = 0;
+    this.voice = -1;
+  }
+
+  // Takes the token just written and returns the cue for the one after it, or null.
+  push(id) {
+    const { kind, value, voice } = this.tokens[id];
+    if (kind === "BAR") {
+      this.bars.push([]);
+      this.source = null;
+      this.next = 0;
+      this.voice = -1;
+    }
+    if (!this.bars.length || kind === "EOS") return null;
+    let place = { BAR: -4, at: -3, like: -2, chord: -1 }[kind] ?? 0;
+    if (kind === "pos") {
+      place = this.position = 32 * Number(value);
+      this.voice = -1;
+    } else if (kind === "timbre") {
+      place = this.position + 4 * this.voice + 5;
+    } else if (voice >= 0) {
+      this.voice = voice;
+      place = this.position + 4 * voice + 3;
+    } else if (kind === "dur") {
+      place = this.position + 4 * this.voice + 4;
+    }
+    this.bars.at(-1).push([place, id]);
+    if (kind === "like" && value !== "new") {
+      const now = this.bars.length - 1;
+      const source = now - wrap(now - Number(value));
+      this.source = source >= 0 && source < now ? this.bars[source] : null;
+    }
+    if (!this.source) return null;
+    while (this.next < this.source.length && this.source[this.next][0] <= place) this.next++;
+    return this.source[this.next]?.[1] ?? this.nextBar;
+  }
+}
+
 // Same rules as Grammar in chipclimber/generate.py: the output is always playable.
 export class Grammar {
-  constructor(vocab, bars) {
-    this.tokens = vocab.map((text) => {
-      const [kind, ...rest] = text.split("_");
-      return { kind, value: rest.join("_"), voice: VOICES.indexOf(kind) };
-    });
+  constructor(vocab, bars, extras = []) {
+    this.tokens = readTokens(vocab);
+    this.planned = extras.includes("plan");
+    this.chords = extras.includes("chords");
     this.bars = bars;
     this.bar = 0;
     this.position = -1;
@@ -211,6 +297,12 @@ export class Grammar {
     const { kind, value, voice } = this.tokens[id];
     if (this.kind === "start") return kind === "BAR";
     if (VOICES.includes(this.kind)) return kind === "dur";
+    if (this.kind === "BAR" && this.planned) return kind === "at" && Number(value) === wrap(this.bar - 1);
+    if (this.kind === "at") {
+      const back = wrap(this.bar - 1 - Number(value));
+      return kind === "like" && (value === "new" || (back > 0 && back < this.bar));
+    }
+    if (this.kind === "like" && this.chords) return kind === "chord";
     const laterVoice = voice > this.voice;
     if (this.kind === "timbre") return laterVoice && kind !== "tr";
     const note = laterVoice || (kind === "timbre" && this.voice < 3);
@@ -256,7 +348,7 @@ function sample(logits, grammar, temperature, topP, random) {
 // Yields one bar at a time as a list of notes, so playback can start before the song is finished.
 // With guidance above 1, a second sequence predicts without these labels, and the difference
 // they make is exaggerated by that factor. Mirrors generate() in chipclimber/generate.py.
-const GUIDED = ["key", "energy", "register", "drums", "touch", "color", "motion"];
+const GUIDED = ["key", "energy", "register", "drums", "touch", "color", "motion", "theme", "bass", "rhythm", "build"];
 
 export function* compose(model, transformer, { controls, bars, seed, temperature = 1.1, topP = 0.98, guidance = 2.5, onToken }) {
   const id = (text) => model.vocab.indexOf(text);
@@ -266,13 +358,26 @@ export function* compose(model, transformer, { controls, bars, seed, temperature
     plainPrefix.push(id(`${name}_${GUIDED.includes(name) ? "any" : controls[name] ?? "any"}`));
   }
   const guided = new Float32Array(model.config.vocab);
+  const calm = new Float32Array(model.config.vocab);
   const predict = (token, plainToken = token) => {
     const [asked, base] = transformer.step(token, plainToken);
+    calm.set(asked);
     if (!base) return asked;
     for (let i = 0; i < guided.length; i++) guided[i] = base[i] + guidance * (asked[i] - base[i]);
     return guided;
   };
-  const grammar = new Grammar(model.vocab, bars);
+  const grammar = new Grammar(model.vocab, bars, model.config.extras);
+  const recall = model.recall && new Recall(model.vocab);
+  // The plan is drawn as the model sees it, a little in favour of returning, and returning bars are written calmly.
+  const choose = () => {
+    if (recall && grammar.kind === "at") {
+      const favour = Math.log(model.recall.returns);
+      grammar.tokens.forEach(({ kind, value }, i) => (calm[i] += kind === "like" && value !== "new" ? favour : 0));
+      return sample(calm, grammar, 1, topP, random);
+    }
+    if (recall?.source) return sample(calm, grammar, model.recall.steady, topP, random);
+    return sample(logits, grammar, temperature, topP, random);
+  };
   const random = randomFrom(seed);
   const sounds = {};
   let notes = [], sound = null, pending = null;
@@ -281,7 +386,8 @@ export function* compose(model, transformer, { controls, bars, seed, temperature
   let logits;
   prefix.forEach((token, i) => (logits = predict(token, plainPrefix[i])));
   while (transformer.length < model.config.context) {
-    const next = sample(logits, grammar, temperature, topP, random);
+    const next = choose();
+    if (recall) transformer.cue = recall.push(next);
     grammar.push(next);
     const { kind, value, voice } = grammar.tokens[next];
     if (kind === "BAR" || kind === "EOS") {

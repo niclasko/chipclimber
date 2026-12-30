@@ -91,6 +91,7 @@ def main() -> None:
     p.add_argument("--device", default="auto")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--ternary", action="store_true", help="only use the weights -1, 0 and +1")
+    p.add_argument("--extras", nargs="*", choices=tk.EXTRAS, default=[], help="notes to itself")
     p.add_argument("--start-from", type=Path, help="begin with the weights of this checkpoint")
     p.add_argument("--resume", action="store_true", help="continue an interrupted run")
 
@@ -150,7 +151,7 @@ def main() -> None:
 
         if not (args.data / "tokens.npz").exists():
             prepare(args.data)
-        size = ("dim", "layers", "heads", "hidden", "dropout", "context", "ternary")
+        size = ("dim", "layers", "heads", "hidden", "dropout", "context", "ternary", "extras")
         train(
             args.data,
             args.checkpoint.parent,
@@ -184,7 +185,9 @@ def main() -> None:
         model = load(args.checkpoint, pick_device())
         device = model.embed.weight.device
         for split in ("valid", "test"):
-            rows = held_out_rows(args.data, split, model.config.context, device)
+            rows = held_out_rows(
+                args.data, split, model.config.context, device, tuple(model.config.extras)
+            )
             print(f"{split} loss {validate(model, rows):.4f}", flush=True)
         model.eval()
         controls = random_controls(120)

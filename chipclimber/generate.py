@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import itertools
+import math
 from pathlib import Path
 
 import numpy as np
@@ -11,24 +12,29 @@ import torch
 from . import data
 from . import tokenizer as tk
 from .model import ChipClimber
+from .plan import Recall
 
 _KIND = [t.partition("_")[0] for t in tk.VOCAB]
 _VALUE = [t.partition("_")[2] for t in tk.VOCAB]
 _IS = {k: np.array([x == k for x in _KIND]) for k in set(_KIND)}
 _POSITION = np.array([int(v) if k == "pos" else -1 for k, v in zip(_KIND, _VALUE)])
+_AT = {k: np.array([t == f"at_{k}" for t in tk.VOCAB]) for k in range(tk.PLAN_BARS)}
+_LIKE = np.array([int(v) if k == "like" and v != "new" else -1 for k, v in zip(_KIND, _VALUE)])
 _VOICE = np.array([tk.VOICES.index(k) if k in tk.VOICES else -1 for k in _KIND])
 
 
-# Labels whose effect guidance exaggerates.
 MAX_BATCH = 40
-GUIDED = ("key", "energy", *tk.TRAITS)
+# How models with cues bring melodies back. Tuned on one set of requests, checked on another.
+STEADY, RETURNS = 0.6, 1.5
+# Labels whose effect guidance exaggerates.
+GUIDED = ("key", "energy", *tk.TRAITS, *tk.STORY)
 
 
 class Grammar:
     """Tracks one song and says which tokens may come next, so output is always playable."""
 
-    def __init__(self, bars: int, can_end: bool = False):
-        self.bars, self.can_end = bars, can_end
+    def __init__(self, bars: int, can_end: bool = False, extras: tuple[str, ...] = ()):
+        self.bars, self.can_end, self.extras = bars, can_end, extras
         self.bar, self.position, self.voice, self.kind = 0, -1, -1, "start"
 
     def push(self, token: int) -> None:
@@ -49,6 +55,13 @@ class Grammar:
             return _IS["BAR"]
         if self.kind in tk.VOICES:
             return _IS["dur"]
+        if self.kind == "BAR" and "plan" in self.extras:
+            return _AT[(self.bar - 1) % tk.PLAN_BARS]
+        if self.kind == "at":
+            back = (self.bar - 1 - _LIKE) % tk.PLAN_BARS
+            return _IS["like"] & ((_LIKE < 0) | ((back > 0) & (back < self.bar)))
+        if self.kind == "like" and "chords" in self.extras:
+            return _IS["chord"]
         later_voice = _VOICE > self.voice
         if self.kind == "timbre":
             return later_voice & ~_IS["tr"]
@@ -60,7 +73,7 @@ class Grammar:
         end = _IS["EOS"] if self.bar >= self.bars else _IS["BAR"]
         if self.can_end and self.kind == "dur":
             end = end | _IS["EOS"]
-        return (move if self.kind == "BAR" else move | note) | end
+        return (move if self.kind in ("BAR", "like", "chord") else move | note) | end
 
 
 @torch.no_grad()
@@ -72,44 +85,73 @@ def generate(
     top_p: float = 0.98,
     seed: int | None = None,
     guidance: float = 2.5,
+    steady: float | None = None,
+    returns: float | None = None,
 ) -> list[list[int]]:
     """Generate one song per entry in `controls`, as a batch.
 
     With guidance above 1 the model also predicts without the labels in GUIDED, and the
     difference those labels make is exaggerated by that factor.
+
+    `steady` is a calmer temperature, without guidance, for bars that are meant to return.
+    The plan itself is then drawn at temperature 1, without guidance.
+    `returns` multiplies the odds that a bar is planned to return.
+    Models with cues use STEADY and RETURNS unless told otherwise.
     """
     device = model.embed.weight.device
+    if model.cue is not None:
+        steady = STEADY if steady is None else steady
+        returns = RETURNS if returns is None else returns
     if seed is not None:
         torch.manual_seed(seed)
     if len(controls) > MAX_BATCH:  # large batches have crashed experimental GPU builds
         parts = [controls[i : i + MAX_BATCH] for i in range(0, len(controls), MAX_BATCH)]
         return [
-            s for p in parts for s in generate(model, p, bars, temperature, top_p, None, guidance)
+            s
+            for p in parts
+            for s in generate(model, p, bars, temperature, top_p, None, guidance, steady, returns)
         ]
-    songs = [tk.encode_controls(c) for c in controls]
-    grammars = [Grammar(bars) for _ in songs]
+    extras, size = tuple(model.config.extras), model.config.vocab
+    songs = [tk.encode_controls(c, extras=extras) for c in controls]
+    grammars = [Grammar(bars, extras=extras) for _ in songs]
+    recalls = [Recall() for _ in songs]
+    cue = None  # nothing returns before the first bar
     cache = model.new_cache()
     tokens = torch.tensor(songs, device=device)
     if guidance != 1:
         plain = [{k: v for k, v in c.items() if k not in GUIDED} for c in controls]
-        plain = torch.tensor([tk.encode_controls(c) for c in plain], device=device)
+        plain = torch.tensor([tk.encode_controls(c, extras=extras) for c in plain], device=device)
         tokens = torch.cat([tokens, plain])
     while not all(g.done for g in grammars) and len(songs[0]) < model.config.context:
-        logits = model(tokens, cache)[:, -1].float()
+        logits = model(tokens, cache, cue)[:, -1].float()
         if guidance != 1:
             asked, plain = logits.log_softmax(-1).chunk(2)
             logits = plain + guidance * (asked - plain)
         logits = logits / max(temperature, 1e-4)
+        if steady is not None:
+            comes_back = torch.from_numpy(_LIKE[:size] >= 0).to(device)
+            calm = asked if guidance != 1 else logits * max(temperature, 1e-4)
+            for i, (grammar, recall) in enumerate(zip(grammars, recalls)):
+                if grammar.kind == "at":
+                    logits[i] = calm[i] + math.log(returns or 1) * comes_back
+                elif recall.source is not None:
+                    logits[i] = calm[i] / steady
         mask = np.stack([_IS["PAD"] if g.done else g.allowed() for g in grammars])
-        logits[~torch.from_numpy(mask).to(device)] = -torch.inf
+        logits[~torch.from_numpy(mask[:, :size]).to(device)] = -torch.inf
         ordered, order = logits.softmax(-1).sort(descending=True)
         ordered[ordered.cumsum(-1) - ordered > top_p] = 0
         chosen = order.gather(1, torch.multinomial(ordered, 1))
-        for song, grammar, token in zip(songs, grammars, chosen[:, 0].tolist()):
+        cue = []
+        for song, grammar, recall, token in zip(songs, grammars, recalls, chosen[:, 0].tolist()):
             song.append(token)
+            cue.append([recall.push(token)])
             if not grammar.done:
                 grammar.push(token)
-        tokens = chosen if guidance == 1 else torch.cat([chosen, chosen])
+        cue = torch.tensor(cue, device=device)
+        if guidance == 1:
+            tokens = chosen
+        else:
+            tokens, cue = torch.cat([chosen, chosen]), torch.cat([cue, cue])
     return [[t for t in song if t != tk.ID["PAD"]] for song in songs]
 
 

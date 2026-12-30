@@ -3,6 +3,16 @@ const COLORS = ["#f8b800", "#58d854", "#3cbcfc", "#f85898"];
 const UNITS = 32;
 const HEIGHT = 44;
 
+// Newer models plan each bar before writing it. In words: does an earlier bar return, and on which chord?
+const NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+function inWords(text) {
+  const [kind, value, mode] = text.split("_");
+  if (kind === "at") return `bar ${Number(value) + 1}:`;
+  if (kind === "like") return value === "new" ? "new idea" : `like bar ${Number(value) + 1}`;
+  if (kind === "chord") return value === "none" ? "no chord" : `${NAMES[value]} ${mode}`;
+  return text;
+}
+
 export class Sheet {
   constructor(canvas, ticker, bars) {
     this.canvas = canvas;
@@ -64,7 +74,7 @@ export class Sheet {
     this.shown = end;
     this.ticker.replaceChildren(...this.tokens.slice(Math.max(0, end - 14), end).map(({ text, voice }) => {
       const chip = document.createElement("span");
-      chip.textContent = text;
+      chip.textContent = inWords(text);
       if (voice >= 0) chip.style.color = COLORS[voice];
       return chip;
     }));

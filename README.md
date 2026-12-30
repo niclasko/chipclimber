@@ -49,6 +49,13 @@ chipclimber export --checkpoint runs/world/best.pt --out docs/world.bin
 
 World Tour Pocket is made from it in the same way as Pocket Climber.
 
+Encore plans which bars come back before writing them, and Maestro also plans a chord for every bar ([plan.py](chipclimber/plan.py)). Both start from World Tour:
+
+```
+chipclimber train --minutes 20 --extras plan recall --start-from runs/world/best.pt --checkpoint runs/encore/best.pt
+chipclimber train --minutes 20 --extras plan chords recall --start-from runs/world/best.pt --checkpoint runs/maestro/best.pt
+```
+
 ### Tune it on the greatest hits
 
 `chipclimber studio` opens a page on your own computer with three steps: train some more on about 100 of the best-loved tunes in the training songs, compare the result with the current model, and judge both in a blind final. The current model is kept. On Windows you can also double-click `studio.cmd`.

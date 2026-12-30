@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from . import tokenizer as tk
+from .generate import RETURNS, STEADY
 from .model import load, ternarize
 
 
@@ -44,11 +45,12 @@ def export(checkpoint: Path, target: Path, games: Path | None = None) -> int:
         blobs += [scale.astype("<f4").tobytes(), rows + b"\0" * (-len(rows) % 4)]
     header = {
         "config": asdict(model.config),
-        "vocab": tk.VOCAB,
-        "controls": tk.CONTROLS,
+        "vocab": tk.VOCAB[: model.config.vocab],
+        "controls": tk.controls_for(model.config.extras),
         "steps": [tk.tempo_step(i) for i in range(tk.TEMPOS)],
         "games": json.loads(games.read_text(encoding="utf-8")) if games and games.exists() else {},
         "tensors": tensors,
+        "recall": {"steady": STEADY, "returns": RETURNS} if model.cue is not None else None,
     }
     text = json.dumps(header, separators=(",", ":")).encode()
     text += b" " * (-len(text) % 4)

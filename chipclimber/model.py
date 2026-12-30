@@ -9,6 +9,9 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
+from . import tokenizer as tk
+from .plan import NO_CUE, cues
+
 
 @dataclass
 class ModelConfig:
@@ -20,6 +23,7 @@ class ModelConfig:
     hidden: int = 864
     dropout: float = 0.1
     ternary: bool = False
+    extras: tuple[str, ...] = ()  # see tokenizer.EXTRAS
 
 
 def rope(context: int, head_dim: int) -> tuple[torch.Tensor, torch.Tensor]:
@@ -38,6 +42,7 @@ class Cache:
 
     def __init__(self, capacity: int):
         self.capacity, self.length, self.memory = capacity, 0, None
+        self.reminder = None
 
     def append(self, k: torch.Tensor, v: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         if self.memory is None:
@@ -96,6 +101,12 @@ class ChipClimber(nn.Module):
         self.embed = nn.Embedding(config.vocab, config.dim)
         self.blocks = nn.ModuleList(Block(config) for _ in range(config.layers))
         self.norm = nn.RMSNorm(config.dim, eps=1e-6)
+        self.cue = None
+        if "recall" in config.extras:
+            self.cue = nn.Linear(config.dim, config.dim, bias=False)
+        self.reminder = None
+        if "reminder" in config.extras:
+            self.reminder = nn.Linear(config.dim, config.dim, bias=False)
         cos, sin = rope(config.context, config.dim // config.heads)
         self.register_buffer("cos", cos, persistent=False)
         self.register_buffer("sin", sin, persistent=False)
@@ -108,12 +119,46 @@ class ChipClimber(nn.Module):
     def new_cache(self) -> list[Cache]:
         return [Cache(self.config.context) for _ in self.blocks]
 
-    def forward(self, tokens: torch.Tensor, cache: list[Cache] | None = None) -> torch.Tensor:
-        """Logits for every position. Pass `new_cache()` as `cache` to decode stepwise."""
+    def remind(self, tokens: torch.Tensor) -> torch.Tensor:
+        """The story labels of the song each token belongs to, so they stay in view all along."""
+        controls = tk.controls_for(self.config.extras)
+        places = torch.arange(tokens.shape[1], device=tokens.device).expand_as(tokens)
+        begins = (tokens == tk.ID["BOS"]) | (tokens == tk.ID["CONT"])
+        start = torch.where(begins, places, 0).cummax(1).values
+        total = 0
+        for name in tk.STORY:
+            where = (start + 1 + controls.index(name)).clamp(max=tokens.shape[1] - 1)
+            total = total + self.embed(tokens.gather(1, where))
+        inside = places >= start + len(controls)
+        return self.reminder(total) * inside.unsqueeze(-1)
+
+    def forward(
+        self,
+        tokens: torch.Tensor,
+        cache: list[Cache] | None = None,
+        cue: torch.Tensor | None = None,
+    ) -> torch.Tensor:
+        """Logits for every position. Pass `new_cache()` as `cache` to decode stepwise.
+
+        `cue` comes from plan.Recall. Whole songs can leave it out, single steps cannot.
+        """
         start = cache[0].length if cache else 0
         assert start == 0 or tokens.shape[1] == 1, "feed one token at a time once the cache is warm"
         window = slice(start, start + tokens.shape[1])
         x = self.embed(tokens)
+        if self.cue is not None:
+            if cue is None:
+                assert start == 0, "single steps need their cue"
+                cue = torch.tensor(cues(tokens.tolist()), device=tokens.device)
+            x = x + self.cue(self.embed(cue)) * (cue != NO_CUE).unsqueeze(-1)
+        if self.reminder is not None:
+            if start == 0:
+                reminder = self.remind(tokens)
+                if cache is not None:
+                    cache[0].reminder = reminder[:, -1:]
+            else:
+                reminder = cache[0].reminder
+            x = x + reminder
         for i, block in enumerate(self.blocks):
             x = block(
                 x, self.cos[window], self.sin[window], cache[i] if cache is not None else None
@@ -133,6 +178,22 @@ def save(model: ChipClimber, path: Path, **extra) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     weights = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
     torch.save({"config": asdict(model.config), "weights": weights, **extra}, path)
+
+
+def start_weights(model: ChipClimber, path: str | Path) -> None:
+    """Begin with another model's weights. Tokens it did not know keep their random start."""
+    weights = torch.load(path, map_location="cpu", weights_only=True)["weights"]
+    known = weights["embed.weight"]
+    if len(known) < model.config.vocab:
+        rows = model.embed.weight.detach().cpu().clone()
+        rows[: len(known)] = known
+        rows[len(known) :] *= known.std() / rows[len(known) :].std()
+        weights["embed.weight"] = rows
+    if model.cue is not None:
+        weights.setdefault("cue.weight", model.cue.weight.detach().cpu())
+    if model.reminder is not None:
+        weights.setdefault("reminder.weight", model.reminder.weight.detach().cpu())
+    model.load_state_dict(weights)
 
 
 def load(path: str | Path, device: torch.device | str = "cpu") -> ChipClimber:

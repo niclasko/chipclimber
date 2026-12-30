@@ -13,7 +13,7 @@ import torch.nn.functional as F
 
 from . import data
 from . import tokenizer as tk
-from .model import ChipClimber, ModelConfig, load, pick_device, save
+from .model import ChipClimber, ModelConfig, pick_device, save, start_weights
 
 
 def half_precision() -> torch.dtype:
@@ -37,9 +37,13 @@ def validate(model: ChipClimber, rows: torch.Tensor) -> float:
     return sum(losses) / len(losses)
 
 
-def held_out_rows(root: Path, split: str, context: int, device: torch.device) -> torch.Tensor:
+def held_out_rows(
+    root: Path, split: str, context: int, device: torch.device, extras: tuple[str, ...] = ()
+) -> torch.Tensor:
     """A fixed, unaugmented sample so scores are comparable between runs."""
-    batches = data.Batches(data.load_split(root, split), context, 64, seed=1, augment=False)
+    batches = data.Batches(
+        data.load_split(root, split), context, 64, seed=1, augment=False, extras=extras
+    )
     return torch.from_numpy(next(batches)).to(device)
 
 
@@ -58,14 +62,15 @@ def train(
     where = pick_device(device)
     torch.manual_seed(seed)
     on_gpu = where.type == "cuda"
-    config = ModelConfig(vocab=len(tk.VOCAB), **size)
+    extras = tuple(size.get("extras") or ())
+    config = ModelConfig(vocab=len(tk.VOCAB) if extras else tk.BASE_SIZE, **size)
     model = ChipClimber(config).to(where)
     if start_from:
-        model.load_state_dict(load(start_from).state_dict())
+        start_weights(model, start_from)
     parameters = sum(p.numel() for p in model.parameters())
     songs = data.load_split(root, "train")
-    batches = data.Batches(songs, config.context, batch, seed)
-    valid = held_out_rows(root, "valid", config.context, where)
+    batches = data.Batches(songs, config.context, batch, seed, extras=extras)
+    valid = held_out_rows(root, "valid", config.context, where, extras)
     print(f"{parameters / 1e6:.1f}M parameters on {where}, {len(songs)} songs, {minutes:g} minutes")
 
     decay = [p for p in model.parameters() if p.dim() > 1]

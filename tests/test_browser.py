@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 import torch
 
+from chipclimber import plan
 from chipclimber import tokenizer as tk
 from chipclimber.export import export
 from chipclimber.generate import Grammar
@@ -42,7 +43,7 @@ def exported(tmp_path_factory, request):
     torch.manual_seed(0)
     folder = tmp_path_factory.mktemp("browser")
     size = {"context": 64, "dim": 32, "layers": 2, "heads": 2, "hidden": 48}
-    config = ModelConfig(vocab=len(tk.VOCAB), ternary=request.param, **size)
+    config = ModelConfig(vocab=tk.BASE_SIZE, ternary=request.param, **size)
     model = ChipClimber(config).eval()
     for parameter in model.parameters():  # larger weights make differences easy to see
         if parameter.dim() == 2:
@@ -79,7 +80,7 @@ const model = engine.parseModel(file.buffer.slice(file.byteOffset, file.byteOffs
 @pytest.mark.parametrize("sequences", [1, 2])
 def test_browser_engine_matches_pytorch(exported, sequences):
     folder, model = exported
-    tokens = torch.randint(5, len(tk.VOCAB), (1, 50))
+    tokens = torch.randint(5, tk.BASE_SIZE, (1, 50))
     script = f"""{LOAD}
     const transformer = new engine.Transformer(model, {sequences});
     const all = {tokens[0].tolist()}.map((t) => [...transformer.step(...Array({sequences}).fill(t)).at(-1)]);
@@ -124,6 +125,61 @@ def test_browser_grammar_matches_python(exported):
     }})));
     """
     assert run_node(folder, script) == expected
+
+
+@pytest.fixture(scope="module")
+def planner(tmp_path_factory):
+    torch.manual_seed(1)
+    folder = tmp_path_factory.mktemp("planner")
+    size = {"context": 700, "dim": 32, "layers": 2, "heads": 2, "hidden": 48}
+    model = ChipClimber(ModelConfig(vocab=len(tk.VOCAB), extras=tk.EXTRAS, **size)).eval()
+    for parameter in model.parameters():
+        if parameter.dim() == 2:
+            parameter.data *= 5
+            scale = parameter.data.abs().amax(1, keepdim=True) / 127
+            parameter.data = (parameter.data / scale).round() * scale
+    save(model, folder / "model.pt")
+    export(folder / "model.pt", folder / "model.bin")
+    rng, grammar = np.random.default_rng(3), Grammar(6, extras=tk.EXTRAS)
+    labels = {"tempo": "8", "length": "long", "theme": "often", "build": "rises"}
+    song = tk.encode_controls(labels, extras=tk.EXTRAS)
+    while not grammar.done:
+        song.append(int(rng.choice(np.flatnonzero(grammar.allowed()))))
+        grammar.push(song[-1])
+    return folder, model, song[: size["context"]]
+
+
+def test_planning_models_compute_the_same_in_the_browser(planner):
+    folder, model, song = planner
+    script = f"""{LOAD}
+    const transformer = new engine.Transformer(model, 2), recall = new engine.Recall(model.vocab);
+    const cues = [], last = [];
+    for (const token of {song}) {{
+      transformer.cue = recall.push(token);
+      cues.push(transformer.cue ?? {plan.NO_CUE});
+      last.push([...transformer.step(token, token)[1]].slice(0, 40));
+    }}
+    console.log(JSON.stringify([cues, last]));
+    """
+    cues, theirs = run_node(folder, script)
+    assert cues == plan.cues([song])[0] and any(c != plan.NO_CUE for c in cues)
+    ours = model(torch.tensor([song]))[0, :, :40].detach().numpy()
+    np.testing.assert_allclose(theirs, ours, atol=2e-3)
+
+
+def test_browser_composes_by_the_python_rules(planner):
+    folder, _, _ = planner
+    script = f"""{LOAD}
+    const tokens = [];
+    const onToken = (text) => tokens.push(text);
+    const song = engine.compose(model, new engine.Transformer(model, 2), {{ controls: {{ tempo: "8", length: "long" }}, bars: 5, seed: 4, onToken }});
+    for (const bar of song) tokens.push("");
+    console.log(JSON.stringify(tokens.filter(Boolean)));
+    """
+    grammar = Grammar(5, extras=tk.EXTRAS)
+    for text in run_node(folder, script):
+        assert grammar.allowed()[tk.ID[text]], text
+        grammar.push(tk.ID[text])
 
 
 def test_tempo_buckets_agree(tmp_path):

@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 
 from . import tokenizer as tk
+from .plan import annotate_all, renumber
 
 DATASET_URL = (
     "https://drive.usercontent.google.com/download"
@@ -94,7 +95,11 @@ class Batches:
         batch: int,
         seed: int = 0,
         augment: bool = True,
+        extras: tuple[str, ...] = (),
     ):
+        songs = annotate_all(songs, extras)
+        self.controls = tk.controls_for(extras)
+        self.prefix, self.planned = 1 + len(self.controls), "plan" in extras
         self.songs, self.context, self.batch, self.augment = songs, context, batch, augment
         self.rng = np.random.default_rng(seed)
         weights = np.array([min(len(s), context) for s in songs], dtype=float)
@@ -110,10 +115,11 @@ class Batches:
             return song[: self.context + 1]
         bars = np.flatnonzero(song == tk.ID["BAR"])
         start = self.rng.choice(bars[bars < len(song) - self.context // 2])
-        head = song[: tk.PREFIX_LENGTH].copy()
-        if start > tk.PREFIX_LENGTH:
+        head = song[: self.prefix].copy()
+        if start > self.prefix:
             head[0] = tk.ID["CONT"]
-        return np.concatenate([head, song[start : start + self.context + 1 - len(head)]])
+        piece = np.concatenate([head, song[start : start + self.context + 1 - len(head)]])
+        return renumber(piece) if self.planned and start > self.prefix else piece
 
     def _augment(self, song: np.ndarray) -> np.ndarray:
         song = song.copy()
@@ -126,12 +132,19 @@ class Batches:
         shift = self.rng.integers(low, high + 1)
         for mask in masks:
             song[mask] += shift
+        self._shift_chords(song, shift)
         self._relabel(song, shift)
         return song
 
+    def _shift_chords(self, song: np.ndarray, shift: int) -> None:
+        first = tk.ID["chord_0_major"]
+        chords = (song >= first) & (song < first + 24)
+        mode, root = np.divmod(song[chords] - first, 12)
+        song[chords] = first + 12 * mode + (root + shift) % 12
+
     def _relabel(self, song: np.ndarray, shift: int) -> None:
         """Keep key and register true after a transposition, and hide some labels at random."""
-        at = {name: i for i, name in enumerate(tk.CONTROLS, start=1)}
+        at = {name: i for i, name in enumerate(self.controls, start=1)}
         first = tk.ID["key_0_major"]
         mode, tonic = divmod(int(song[at["key"]]) - first, 12)
         song[at["key"]] = first + 12 * mode + (tonic + shift) % 12
@@ -147,8 +160,8 @@ class Batches:
         slowest = tk.ID["tempo_0"]
         tempo = song[at["tempo"]] + self.rng.integers(-1, 2)
         song[at["tempo"]] = np.clip(tempo, slowest, slowest + tk.TEMPOS - 1)
-        for name in ("scene", "key", "energy", *tk.TRAITS):
-            if self.rng.random() < 0.12:
+        for name in ("scene", "key", "energy", *tk.TRAITS, *self.controls[len(tk.CONTROLS) :]):
+            if self.rng.random() < (0.3 if name in tk.STORY else 0.12):
                 song[at[name]] = tk.ID[f"{name}_any"]
 
     def __next__(self) -> np.ndarray:

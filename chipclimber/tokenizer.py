@@ -44,6 +44,17 @@ TRAITS = {
 }
 CONTROLS = ("scene", "key", "tempo", "energy", "length", *TRAITS)
 
+# What newer models may add, each building on the ones before. See plan.py.
+EXTRAS = ("plan", "chords", "labels", "recall", "reminder")
+# Labels for songs that carry them: names in rising order.
+STORY = {
+    "theme": ("rare", "some", "often"),
+    "bass": ("steady", "moving", "restless"),
+    "rhythm": ("straight", "mixed", "offbeat"),
+    "build": ("falls", "level", "rises"),
+}
+PLAN_BARS = 32  # bars are numbered 0 to 31, then from 0 again
+
 # First match wins, so specific scenes come before generic ones.
 SCENE_PATTERNS = (
     ("gameover", r"game ?over|death|dead|dying|miss\b|lose|lost|defeat|continue|failed"),
@@ -80,9 +91,22 @@ def _vocabulary() -> list[str]:
     return tokens
 
 
+def _extra_vocabulary() -> list[str]:
+    tokens = [f"at_{i}" for i in range(PLAN_BARS)]
+    tokens += ["like_new"] + [f"like_{i}" for i in range(PLAN_BARS)]
+    tokens += ["chord_none"] + [f"chord_{root}_{mode}" for mode in MODES for root in range(12)]
+    return tokens + [f"{name}_{x}" for name, names in STORY.items() for x in ("any", *names)]
+
+
 VOCAB = _vocabulary()
+BASE_SIZE = len(VOCAB)  # models without extras only know these
+VOCAB += _extra_vocabulary()
 ID = {token: i for i, token in enumerate(VOCAB)}
 PREFIX_LENGTH = 1 + len(CONTROLS)
+
+
+def controls_for(extras: tuple[str, ...] | list[str] = ()) -> tuple[str, ...]:
+    return (*CONTROLS, *STORY) if "labels" in extras else CONTROLS
 
 
 @dataclass
@@ -308,9 +332,11 @@ def load_song(path: str | Path, min_confidence: float = 0.35) -> Song | None:
     return Song(notes, step, controls)
 
 
-def encode_controls(controls: dict[str, str], start: str = "BOS") -> list[int]:
+def encode_controls(controls: dict[str, str], start: str = "BOS", extras=()) -> list[int]:
     """Anything not specified becomes "any", which leaves the choice to the model."""
-    return [ID[start]] + [ID[f"{name}_{controls.get(name, 'any')}"] for name in CONTROLS]
+    return [ID[start]] + [
+        ID[f"{name}_{controls.get(name, 'any')}"] for name in controls_for(extras)
+    ]
 
 
 def encode(song: Song) -> list[int]:
@@ -355,7 +381,7 @@ def decode(tokens: list[int]) -> Song:
             break
         if kind == "BAR":
             bar, position, pending, sound = bar + 1, 0, None, None
-        elif kind in CONTROLS:
+        elif kind in CONTROLS or kind in STORY:
             controls[kind] = value
         elif kind == "pos":
             position, pending, sound = int(value), None, None

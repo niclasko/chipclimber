@@ -1,7 +1,7 @@
 // Loads each model once, when it is first asked for, then composes and renders songs bar by bar off the main thread.
-import { parseModel, Transformer, compose } from "./engine.js?v=12";
-import { byId } from "./cartridges.js?v=12";
-import { Synth } from "./synth.js?v=12";
+import { parseModel, Transformer, compose } from "./engine.js?v=14";
+import { byId } from "./cartridges.js?v=14";
+import { Synth } from "./synth.js?v=14";
 
 const carts = {};
 let current = 0;
@@ -33,11 +33,17 @@ async function load(cart) {
   return { model, transformer };
 }
 
-// A failed download is forgotten, so choosing the cartridge again retries it.
-const insert = (cart) => (carts[cart] ??= load(cart).catch((error) => {
-  delete carts[cart];
-  postMessage({ type: "error", cart, message: error.message });
-}));
+// Only the latest cartridge is kept: each takes about 80 MB of memory, which is a lot for a phone.
+// The browser still has the file of an earlier one. A failed download is forgotten, so it can be retried.
+function insert(cart) {
+  if (carts[cart]) return carts[cart];
+  for (const other in carts) delete carts[other];
+  const loading = load(cart).catch((error) => {
+    if (carts[cart] === loading) delete carts[cart];
+    postMessage({ type: "error", cart, message: error.message });
+  });
+  return (carts[cart] = loading);
+}
 
 onmessage = async ({ data }) => {
   if (data.type === "load") return insert(data.cart);

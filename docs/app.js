@@ -1,24 +1,24 @@
-import { Controls, VALID } from "./controls.js?v=12";
-import { bpmToTempo, interpret } from "./prompt.js?v=12";
-import { FAVOURITES, inventSeveral } from "./ideas.js?v=12";
-import { Game } from "./game.js?v=12";
-import { randomFrom } from "./engine.js?v=12";
-import { CLIMBERS, SHARED, STAND, Scene } from "./scene.js?v=12";
-import { Sheet } from "./sheet.js?v=12";
-import { byId, CARTRIDGES } from "./cartridges.js?v=12";
-import { Console } from "./console.js?v=12";
-import { anyPlayer, call, myPlayer, playerOf, remember, titleFor, titleOf } from "./social.js?v=12";
-import { toWav } from "./synth.js?v=12";
+import { Controls, VALID } from "./controls.js?v=14";
+import { bpmToTempo, interpret } from "./prompt.js?v=14";
+import { FAVOURITES, inventSeveral } from "./ideas.js?v=14";
+import { Game } from "./game.js?v=14";
+import { randomFrom } from "./engine.js?v=14";
+import { CLIMBERS, SHARED, STAND, Scene } from "./scene.js?v=14";
+import { Sheet } from "./sheet.js?v=14";
+import { byId, CARTRIDGES } from "./cartridges.js?v=14";
+import { Console } from "./console.js?v=14";
+import { anyPlayer, call, myPlayer, playerOf, remember, titleFor, titleOf } from "./social.js?v=14";
+import { toWav } from "./synth.js?v=14";
 
 const $ = (id) => document.getElementById(id);
 const BARS = 16;
 const CHRISTMAS = "Christmas 1986";
 
 const scene = new Scene($("scene"));
-const worker = new Worker("worker.js?v=12", { type: "module" });
+const worker = new Worker("worker.js?v=14", { type: "module" });
 
 let games = {}, learned = {}, isReady = false;
-const wordsLoaded = fetch("words.json?v=12").then((r) => (r.ok ? r.json() : {})).then((table) => (learned = table), () => {}); // optional
+const wordsLoaded = fetch("words.json?v=14").then((r) => (r.ok ? r.json() : {})).then((table) => (learned = table), () => {}); // optional
 let audio = null, output = null;
 let song = null; // the song being composed or played
 let requests = 0;
