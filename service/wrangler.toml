@@ -1,0 +1,13 @@
+name = "chipclimber"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+[triggers]
+crons = ["3 0 * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "chipclimber"
+database_id = "c85d6ccd-bc62-4ca3-8868-1bd42d865271"

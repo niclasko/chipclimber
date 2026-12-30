@@ -7,12 +7,12 @@
   <meta name="description" content="How a 7.6M parameter transformer learns to write NES-style chiptunes, with everything needed to reproduce it.">
   <meta name="theme-color" content="#05051c">
   <link rel="preload" href="font.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="how.css?v=10">
-  <script type="module" src="how.js?v=10"></script>
-  <script type="module" src="room.js?v=10"></script>
+  <link rel="stylesheet" href="how.css?v=11">
+  <script type="module" src="how.js?v=11"></script>
+  <script type="module" src="room.js?v=11"></script>
 </head>
 <body>
-  <nav><a href="./">Play</a> <a href="https://github.com/niclasko/chipclimber">Code</a> <a href="https://huggingface.co/niclasko/chipclimber">Model</a></nav>
+  <nav><a href="./">Play</a> <a href="https://github.com/niclasko/chipclimber">Code</a> <a href="https://huggingface.co/niclasko/chipclimber">Model</a> <a href="jukebox.html">Jukebox</a></nav>
 
   <header>
     <h1>How it works</h1>
@@ -220,6 +220,7 @@ chipclimber evaluate
 chipclimber export
 chipclimber serve</code></pre>
       <p>We used an HP ZBook Ultra G1a 14 laptop: AMD Ryzen AI Max+ 395, Radeon 8060S graphics, and 64 GB of memory shared between the two. The budget is in minutes, so a faster GPU takes more steps in the same time. No GPU? There is a <a href="https://github.com/niclasko/chipclimber/blob/main/notebooks/train_in_cloud.ipynb">notebook for Kaggle and Colab</a>.</p>
+      <p>Made something you like? Press "Add to jukebox", and others can hear it in <a href="jukebox.html">the jukebox</a>. It stores only the song's settings, a few numbers, and every browser composes the song again from those.</p>
       <p><a class="button" href="./">Play a song</a></p>
     </section>
   </main>

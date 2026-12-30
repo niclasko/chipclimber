@@ -8,8 +8,8 @@
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#05051c">
   <link rel="preload" href="font.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="how.css?v=10">
-  <script type="module" src="rambo.js?v=10"></script>
+  <link rel="stylesheet" href="how.css?v=11">
+  <script type="module" src="rambo.js?v=11"></script>
 </head>
 <body class="game">
   <nav><a href="how.html#story">Back to the story</a></nav>
@@ -17,14 +17,16 @@
   <canvas id="stage" width="240" height="150" aria-hidden="true"></canvas>
   <p id="caption" aria-live="polite"></p>
   <form id="entry" hidden>
-    <label for="initials">New high score! Your initials:</label>
-    <input id="initials" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" required pattern="[A-Za-zÅÄÖåäö0-9]{1,3}">
-    <button class="button" type="submit">Save</button>
+    <p id="entry-note">High score! Your name on the board:</p>
+    <strong id="player-name"></strong>
+    <button id="rename" class="button" type="button">Another name</button>
+    <button id="save" class="button" type="submit">Save</button>
+    <button id="skip" class="button" type="button">Skip</button>
   </form>
   <button id="go" class="button" type="button">Start</button>
   <button id="again" class="button" type="button" hidden>Whole story</button>
   <section id="scores" hidden>
-    <h2>Best times</h2>
+    <h2 id="board-title">Best times in the world</h2>
     <ol id="board"></ol>
   </section>
 </body>

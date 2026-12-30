@@ -1,11 +1,12 @@
 // A true story from Malmö, 1987 or thereabouts. One button, about one minute.
+import { anyPlayer, call, myPlayer, playerOf, remember } from "./social.js?v=11";
+
 const canvas = document.getElementById("stage");
 const g = canvas.getContext("2d");
 const caption = document.getElementById("caption");
 const button = document.getElementById("go");
 const again = document.getElementById("again");
 const entry = document.getElementById("entry");
-const initials = document.getElementById("initials");
 const scores = document.getElementById("scores");
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -95,36 +96,45 @@ function sign(text, x, y, color, size = 2) {
   }));
 }
 
-// The board lives in this browser only. Two brothers have set the times to beat.
-const BOARD = "rambo-times";
-const FIRST_TIMES = [{ name: "RAM", time: 10.5 }, { name: "NIC", time: 12.5 }];
-function readBoard() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(BOARD));
-    if (Array.isArray(saved) && saved.every((s) => typeof s.name === "string" && Number.isFinite(s.time))) return saved;
-  } catch { /* storage can be blocked or damaged */ }
-  return FIRST_TIMES;
-}
-function showBoard(board, latest) {
-  document.getElementById("board").replaceChildren(...board.map((score) => {
+// The world's best times, with those of two brothers to beat. Without a connection they stand alone.
+const PLACES = 10;
+const FIRST_TIMES = [{ player: -1, time: 1050 }, { player: -2, time: 1250 }];
+let world = null, player = 0;
+const fetchBoard = () => call("/times").then(({ times }) => (world = times), () => (world = null));
+
+function showBoard(latest) {
+  document.getElementById("board-title").textContent = world ? "Best times in the world" : "Best times";
+  document.getElementById("board").replaceChildren(...(world ?? FIRST_TIMES).map((score) => {
     const row = document.createElement("li");
-    row.className = score === latest ? "new" : "";
-    for (const text of [score.name, `${score.time.toFixed(2)} s`]) row.append(Object.assign(document.createElement("span"), { textContent: text }));
+    row.className = score.player === latest ? "new" : "";
+    for (const text of [playerOf(score.player), `${(score.time / 100).toFixed(2)} s`]) row.append(Object.assign(document.createElement("span"), { textContent: text }));
     return row;
   }));
   scores.hidden = false;
 }
-entry.onsubmit = (event) => {
-  event.preventDefault();
-  const latest = { name: initials.value.toUpperCase(), time: state.time };
-  const board = [...readBoard(), latest].sort((a, b) => a.time - b.time).slice(0, 5);
-  try {
-    localStorage.setItem(BOARD, JSON.stringify(board));
-  } catch { /* still shown for this visit */ }
+const note = document.getElementById("entry-note"), save = document.getElementById("save");
+const showName = () => (document.getElementById("player-name").textContent = playerOf(player));
+function leaveEntry() {
   entry.hidden = true;
-  showBoard(board, latest);
   button.hidden = again.hidden = false;
   button.focus();
+}
+document.getElementById("rename").onclick = () => {
+  player = remember("player", anyPlayer());
+  showName();
+};
+document.getElementById("skip").onclick = leaveEntry;
+entry.onsubmit = async (event) => {
+  event.preventDefault();
+  save.disabled = true;
+  try {
+    ({ times: world } = await call("/times", { player, time: Math.round(state.time * 100) }));
+    showBoard(player);
+    leaveEntry();
+  } catch (error) {
+    note.textContent = `Not saved. ${error.name === "Error" ? error.message : "The board is not answering. Try again."}`;
+  }
+  save.disabled = false;
 };
 
 function street(time, broken) {
@@ -314,6 +324,7 @@ const press = {
 
 function startRace(text) {
   Object.assign(state, { hand: 1, race: 0, pace: 0, time: 0 });
+  fetchBoard();
   scores.hidden = again.hidden = entry.hidden = true;
   go("evening", text, "Run!");
   jingle([523, 659, 784]);
@@ -321,15 +332,21 @@ function startRace(text) {
 
 function finishRace() {
   Object.assign(state, { hand: 1, race: 1, time: Math.round(state.time * 100) / 100 });
-  const board = readBoard();
-  const best = board.length < 5 || state.time < board.at(-1).time;
+  const time = Math.round(state.time * 100);
+  player = myPlayer();
+  const best = world && (world.length < PLACES || time < world.at(-1).time);
   go("end", `${state.time.toFixed(2)} seconds! That is dedication. From then on, they had a name for him at Videomix: Rambo.`, "Run again");
-  showBoard(board);
-  // While someone types initials, the other buttons wait. Fast tappers would press them by mistake.
-  button.hidden = best;
-  again.hidden = best;
+  showBoard();
+  // While someone saves a time, the other buttons wait. Fast tappers would press them by mistake.
+  button.hidden = again.hidden = Boolean(best);
   entry.hidden = !best;
-  if (best) setTimeout(() => initials.focus(), 600);
+  note.textContent = "High score! Your name on the board:";
+  showName();
+  save.disabled = true;
+  setTimeout(() => {
+    save.disabled = false;
+    if (!entry.hidden) save.focus();
+  }, 900);
   jingle([523, 523, 659, 784, 659, 784, 1047]);
 }
 
@@ -340,7 +357,9 @@ again.onclick = () => {
   intro();
 };
 // Holding Enter would otherwise repeat the press by itself.
-button.onkeydown = (event) => event.repeat && event.preventDefault();
+button.onkeydown = (event) => {
+  if (event.repeat) event.preventDefault();
+};
 
 button.onclick = () => {
   audio ??= new AudioContext();

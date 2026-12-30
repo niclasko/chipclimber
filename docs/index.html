@@ -8,8 +8,8 @@
   <meta name="theme-color" content="#05051c">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><path fill='%231b2f7d' d='M0 0h8v8H0z'/><path fill='%237fd4ff' d='M3 2h2v1h1v2h1v2H1V5h1V3h1z'/><path fill='%23fff' d='M3 2h2v1h1v1H5v1H4V4H2V3h1z'/></svg>">
   <link rel="preload" href="font.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=10">
-  <script type="module" src="app.js?v=10"></script>
+  <link rel="stylesheet" href="style.css?v=11">
+  <script type="module" src="app.js?v=11"></script>
 </head>
 <body>
   <canvas id="scene" aria-hidden="true"></canvas>
@@ -54,6 +54,7 @@
           <label><input type="radio" name="players" value="2"><span>2 players</span></label>
         </div>
         <span id="hint"></span>
+        <button id="add" type="button" aria-haspopup="dialog" disabled>Add to jukebox</button>
         <strong id="score" hidden></strong>
       </div>
       <div id="share-box" class="row" hidden>
@@ -66,13 +67,21 @@
 
   <footer>
     <p><a href="how.html#story">For my brother Martin and our dad Bobbo. Christmas 1986.</a></p>
-    <a href="how.html">How it works</a> <a href="collection.html">Collection</a> <a href="https://github.com/niclasko/chipclimber">Code</a> <button id="about-open" type="button">About</button></footer>
+    <a href="how.html">How it works</a> <a href="jukebox.html">Jukebox</a> <a href="collection.html">Collection</a> <a href="https://github.com/niclasko/chipclimber">Code</a> <button id="about-open" type="button">About</button></footer>
 
   <dialog id="shelf" class="box" aria-labelledby="shelf-title">
     <h2 id="shelf-title">Choose a cartridge</h2>
     <p>Each one is a different model, and it runs right here in your browser.</p>
     <div id="carts"></div>
     <p class="back"><button id="shelf-close" type="button">Back</button></p>
+  </dialog>
+
+  <dialog id="adding" class="box" aria-labelledby="adding-title">
+    <h2 id="adding-title">Add to jukebox</h2>
+    <p class="pick"><span>Title</span> <strong id="song-title"></strong> <button id="retitle" type="button">Another</button></p>
+    <p class="pick"><span>By</span> <strong id="player-name"></strong> <button id="rename" type="button">Another</button></p>
+    <p id="adding-note" role="status"></p>
+    <p class="back"><button id="put-in" type="button">Put it in</button> <a id="to-jukebox" href="jukebox.html#new" hidden>Open the jukebox</a> <button id="adding-close" type="button">Back</button></p>
   </dialog>
 
   <dialog id="about" class="box" aria-labelledby="about-title">

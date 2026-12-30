@@ -70,7 +70,7 @@ No GPU? Open [notebooks/train_in_cloud.ipynb](notebooks/train_in_cloud.ipynb) in
 1. **Tokens.** Each song is snapped to a beat grid and written bar by bar, with all four NES voices (two pulses, triangle, noise) interleaved so the model hears them together. Pulse width, volume and envelope are kept.
 2. **Controls.** Every song starts with labels: scene, key, tempo, density, length, register, drums, note length and more. Scenes come from track titles, the rest is measured from the music. Guidance makes the model follow them.
 3. **Model.** A causal transformer with 7.6M parameters, rotary positions and SwiGLU. Training songs are randomly transposed and cropped.
-4. **Browser.** The weights are stored as 8-bit integers and run by a small hand-written WebAssembly kernel. There are no libraries and no server.
+4. **Browser.** The weights are stored as 8-bit integers and run by a small hand-written WebAssembly kernel. There are no libraries, and composing needs no server.
 5. **Prompts.** The web page turns your words into controls. A hand-written list covers common moods, places, speeds and game titles, and a table learned from track titles covers 21,000 other words. It reads words, not sentences.
 
 ## Results
@@ -87,11 +87,24 @@ On games the model never saw, the loss is 0.99 per token (test split). In 120 so
 
 Density ranges from 4 notes per second (calm) to 21 (frantic). The scene label, harmony color and melody motion have little or no effect. Melodies of 8 notes or more that also occur in the training songs make up 0.1% of the generated melody, against 3% in real songs from unseen games. About 8% of songs get stuck repeating a few notes, against 2% of real songs.
 
+## Jukebox and Rambo board
+
+These two need a place to store things, so there is a small service in [service](service): one Cloudflare Worker with a D1 database, on the free plan. It stores no text from visitors. A song is its seed, settings and cartridge, and titles and names are positions in the fixed lists in [docs/social.js](docs/social.js). To limit repeat votes it keeps a scrambled form of the internet address, which is deleted every night. If the service is down, everything else keeps working.
+
+```
+cd service
+npx wrangler deploy
+npx wrangler d1 execute chipclimber --remote --command "DELETE FROM times WHERE player = 123"
+```
+
+Deploy it again after adding a cartridge or words, since it checks every value against the same lists as the page.
+
 ## Layout
 
 ```
 chipclimber/   tokenizer, data, model, training, generation, export, command line
 docs/          the web app, served by GitHub Pages
+service/       the jukebox and high scores, on Cloudflare
 notebooks/     training on free cloud GPUs
 tests/         run with: pytest
 ```

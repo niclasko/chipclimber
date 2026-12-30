@@ -1,12 +1,12 @@
 // The game console on top of the panel. The cartridge sticking out of it is the model in use, and
 // pressing it opens the shelf with the others. An original design, drawn from code.
-import { CARTRIDGES } from "./cartridges.js?v=10";
+import { CARTRIDGES } from "./cartridges.js?v=11";
 
 const WIDE = 20, TALL = 24; // the room one cartridge takes
 const CONSOLE = { width: 44, height: 31, slot: 19 }; // the slot is where the cartridge disappears
 const SWAP = 0.6; // seconds
 
-function drawCartridge(g, { shell, colors, label }, left, top) {
+export function drawCartridge(g, { shell, colors, label }, left, top) {
   const { width, main, light, dark } = shell;
   const x = left + (WIDE - width) / 2;
   const box = (color, dx, dy, w, h) => {

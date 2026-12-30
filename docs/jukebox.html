@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Chipclimber jukebox</title>
+  <meta name="description" content="8-bit songs that visitors made with Chipclimber. Listen, and give your favourites a star.">
+  <meta name="theme-color" content="#05051c">
+  <link rel="preload" href="font.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="how.css?v=11">
+  <script type="module" src="jukebox.js?v=11"></script>
+</head>
+<body>
+  <nav><a href="./">Play</a> <a href="how.html">How it works</a> <a href="collection.html">Collection</a></nav>
+
+  <header>
+    <h1>The jukebox</h1>
+    <p>Songs that visitors made here. Your browser composes each one again, note for note, when you press Play. Like one? Give it a star.</p>
+  </header>
+
+  <main>
+    <div class="tabs" role="group" aria-label="Order">
+      <button type="button" data-sort="top">Most stars</button>
+      <button type="button" data-sort="new">Newest</button>
+    </div>
+    <div id="now" hidden><span id="playing" role="status"></span> <button id="stop" type="button">Stop</button></div>
+    <p id="found" role="status">Loading...</p>
+    <ol id="songs"></ol>
+    <section id="chart" hidden>
+      <h2>Cartridge chart</h2>
+      <ul id="carts"></ul>
+    </section>
+    <p><a class="button" href="./">Make a song</a></p>
+  </main>
+
+  <footer>To add a song, make one and press "Add to jukebox". No account needed. Only the song's settings are saved, never what you typed: titles and names come from fixed lists. To limit repeat votes, the service keeps a scrambled form of your internet address, and deletes it every night.</footer>
+</body>
+</html>

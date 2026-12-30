@@ -1,23 +1,24 @@
-import { Controls, VALID } from "./controls.js?v=10";
-import { bpmToTempo, interpret } from "./prompt.js?v=10";
-import { FAVOURITES, inventSeveral } from "./ideas.js?v=10";
-import { Game } from "./game.js?v=10";
-import { randomFrom } from "./engine.js?v=10";
-import { CLIMBERS, SHARED, STAND, Scene } from "./scene.js?v=10";
-import { Sheet } from "./sheet.js?v=10";
-import { byId, CARTRIDGES } from "./cartridges.js?v=10";
-import { Console } from "./console.js?v=10";
-import { toWav } from "./synth.js?v=10";
+import { Controls, VALID } from "./controls.js?v=11";
+import { bpmToTempo, interpret } from "./prompt.js?v=11";
+import { FAVOURITES, inventSeveral } from "./ideas.js?v=11";
+import { Game } from "./game.js?v=11";
+import { randomFrom } from "./engine.js?v=11";
+import { CLIMBERS, SHARED, STAND, Scene } from "./scene.js?v=11";
+import { Sheet } from "./sheet.js?v=11";
+import { byId, CARTRIDGES } from "./cartridges.js?v=11";
+import { Console } from "./console.js?v=11";
+import { anyPlayer, call, myPlayer, playerOf, remember, titleFor, titleOf } from "./social.js?v=11";
+import { toWav } from "./synth.js?v=11";
 
 const $ = (id) => document.getElementById(id);
 const BARS = 16;
 const CHRISTMAS = "Christmas 1986";
 
 const scene = new Scene($("scene"));
-const worker = new Worker("worker.js?v=10", { type: "module" });
+const worker = new Worker("worker.js?v=11", { type: "module" });
 
 let games = {}, learned = {}, isReady = false;
-const wordsLoaded = fetch("words.json?v=10").then((r) => (r.ok ? r.json() : {})).then((table) => (learned = table), () => {}); // optional
+const wordsLoaded = fetch("words.json?v=11").then((r) => (r.ok ? r.json() : {})).then((table) => (learned = table), () => {}); // optional
 let audio = null, output = null;
 let song = null; // the song being composed or played
 let requests = 0;
@@ -28,7 +29,7 @@ const words = () => $("prompt").value.trim() || $("prompt").placeholder;
 
 // What the next press of Play will use. The seed is drawn in advance, so the settings on screen are
 // exactly the ones the song gets, including those left to chance.
-const next = { seed: newSeed(), byHand: {}, guess: null, controls: null, played: false, sampling: {}, cart: null };
+const next = { seed: newSeed(), byHand: {}, guess: null, controls: null, played: false, sampling: {}, cart: null, tonic: null };
 const loaded = new Set();
 
 let inserted = null; // the last cartridge that loaded
@@ -70,7 +71,7 @@ function refresh() {
   guess.values = fromText;
   next.text = words();
   next.controls = { length: "long", ...fromText, ...next.byHand };
-  next.controls.key = `${guess.tonic}_${next.controls.mode}`;
+  next.controls.key = `${next.tonic ?? guess.tonic}_${next.controls.mode}`;
   settings.show(next.controls, guess.decided, next.byHand);
   if (!song || song.stopped) scene.setMood(place());
 }
@@ -85,6 +86,7 @@ function heard() {
 function redraw() {
   next.seed = newSeed();
   next.sampling = {};
+  next.tonic = null;
   next.played = false;
 }
 
@@ -135,10 +137,10 @@ function play() {
   output.gain.value = 0.9;
   output.connect(audio.destination);
 
-  const { seed, controls, sampling, cart } = next;
+  const { seed, controls, sampling, cart, tonic } = next;
   next.played = true;
   song = {
-    id: ++requests, text: words(), controls, seed, sampling, cart, count: 0,
+    id: ++requests, text: words(), controls, seed, sampling, cart, tonic, count: 0,
     bars: [], notes: [], times: [], next: 0, loops: 0, finished: false, began: performance.now(),
   };
   sheet.clear(BARS);
@@ -148,7 +150,7 @@ function play() {
     document.activeElement?.blur(); // Space should jump, not press Play again
   }
   $("player").hidden = false;
-  $("save").disabled = true;
+  $("save").disabled = $("add").disabled = true;
   $("link").value = `♪ ${song.text}: ${linkTo(song)}`; // apps that shorten links hide the words in them
   scene.setMood(place());
   measure();
@@ -195,6 +197,7 @@ worker.onmessage = async ({ data }) => {
     } else if (data.type === "done") {
       song.finished = true;
       $("save").disabled = false;
+      $("add").disabled = song.sampling === FIRST_SAMPLING; // the jukebox only knows the current way of drawing notes
       const seconds = ((performance.now() - song.began) / 1000).toFixed(1);
       sheet.finish(data.bars);
       $("status").removeAttribute("aria-busy");
@@ -397,10 +400,11 @@ $("stop").onclick = () => {
   status("Stopped. What should we play next?");
 };
 
-function linkTo({ text, seed, controls, sampling, cart }) {
+function linkTo({ text, seed, controls, sampling, cart, tonic }) {
   const { length, key, ...shown } = controls;
   if (sampling !== FIRST_SAMPLING) shown.v = VERSION;
   if (cart !== CARTRIDGES[0]) shown.cart = cart.id;
+  if (tonic !== null) shown.tonic = tonic; // jukebox titles do not say the key, so the link does
   return `${location.origin}${location.pathname}#${new URLSearchParams({ q: text, seed, ...shown })}`;
 }
 
@@ -458,6 +462,7 @@ function openSharedLink() {
     if (query.has("seed")) {
       next.seed = Number(query.get("seed")) >>> 0;
       if (query.get("v") !== VERSION) next.sampling = FIRST_SAMPLING;
+      if (/^([0-9]|1[01])$/.test(query.get("tonic"))) next.tonic = Number(query.get("tonic"));
     }
     for (const [name, allowed] of Object.entries(VALID)) {
       if (allowed.includes(query.get(name))) next.byHand[name] = query.get(name);
@@ -480,9 +485,54 @@ STAND.forEach((row, y) => [...row].forEach((key, x) => {
   portrait.fillRect(x + 2, y + 2, 1, 1);
 }));
 $("about-open").onclick = () => $("about").showModal();
-for (const name of ["about", "shelf"]) {
+
+// The jukebox gets the song's settings, and a title and name from fixed lists. Never the typed words.
+const adding = { song: null, title: 0, player: 0 };
+function showNames() {
+  $("song-title").textContent = titleOf(adding.title);
+  $("player-name").textContent = playerOf(adding.player);
+}
+$("add").onclick = () => {
+  Object.assign(adding, { song, title: titleFor(song.controls), player: myPlayer() });
+  showNames();
+  $("adding-note").textContent = "Everyone will be able to play it and give it a star. Only the settings and these names are shared, never what you typed.";
+  $("put-in").hidden = $("retitle").hidden = $("rename").hidden = false;
+  $("put-in").disabled = false;
+  $("to-jukebox").hidden = true;
+  $("adding").showModal();
+};
+$("retitle").onclick = () => {
+  adding.title = titleFor(adding.song.controls);
+  showNames();
+};
+$("rename").onclick = () => {
+  adding.player = remember("player", anyPlayer());
+  showNames();
+};
+$("put-in").onclick = async () => {
+  const { seed, cart, controls: { length, key, ...settings } } = adding.song;
+  $("put-in").disabled = true;
+  $("adding-note").textContent = "Putting it in...";
+  try {
+    const { already } = await call("/songs", {
+      seed, cart: cart.id, title: adding.title, player: adding.player, settings: { ...settings, tonic: key.split("_")[0] },
+    });
+    $("adding-note").textContent = already ? "This song is already in the jukebox." : "It is in! Now others can hear it.";
+    $("put-in").hidden = $("retitle").hidden = $("rename").hidden = true;
+    $("to-jukebox").hidden = false;
+  } catch (error) {
+    $("put-in").disabled = false;
+    $("adding-note").textContent = `That did not work. ${error.name === "Error" ? error.message : "The jukebox is not answering. Try again later."}`;
+  }
+};
+for (const name of ["about", "shelf", "adding"]) {
   const box = $(name);
   $(`${name}-close`).onclick = () => box.close();
-  box.onkeydown = (event) => event.key === "Escape" && box.close();
-  box.onclick = (event) => event.target === box && box.close(); // a click outside the box
+  // These must not return false, which would switch off links and keys inside the box.
+  box.onkeydown = (event) => {
+    if (event.key === "Escape") box.close();
+  };
+  box.onclick = (event) => {
+    if (event.target === box) box.close(); // a click outside the box
+  };
 }
