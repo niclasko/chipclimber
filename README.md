@@ -63,6 +63,12 @@ chipclimber train --minutes 20 --extras plan chords labels recall --start-from r
 chipclimber train --minutes 20 --extras plan chords labels recall reminder --start-from runs/story/best.pt --checkpoint runs/storyteller/best.pt
 ```
 
+Virtuoso is Storyteller after practising on its own songs, with points for melodies that return ([rehearse.py](chipclimber/rehearse.py)):
+
+```
+chipclimber rehearse --start-from runs/storyteller/best.pt --checkpoint runs/virtuoso/best.pt
+```
+
 ### Tune it on the greatest hits
 
 `chipclimber studio` opens a page on your own computer with three steps: train some more on about 100 of the best-loved tunes in the training songs, compare the result with the current model, and judge both in a blind final. The current model is kept. On Windows you can also double-click `studio.cmd`.

@@ -1,8 +1,8 @@
 // Plays the songs visitors put in the jukebox. Only settings are stored, so every song is composed again here.
-import { byId, CARTRIDGES } from "./cartridges.js?v=15";
-import { drawCartridge } from "./console.js?v=15";
-import { tempoToBpm } from "./prompt.js?v=15";
-import { call, playerOf, remember, titleOf } from "./social.js?v=15";
+import { byId, CARTRIDGES } from "./cartridges.js?v=16";
+import { drawCartridge } from "./console.js?v=16";
+import { tempoToBpm } from "./prompt.js?v=16";
+import { call, playerOf, remember, titleOf } from "./social.js?v=16";
 
 const $ = (id) => document.getElementById(id);
 const BARS = 16, ROUNDS = 2; // each song plays twice, then the next one starts
@@ -21,7 +21,7 @@ function art(cartridge) {
 }
 
 let songs = [], audio = null, output = null, current = null, requests = 0;
-const worker = new Worker("worker.js?v=15", { type: "module" });
+const worker = new Worker("worker.js?v=16", { type: "module" });
 
 function silence() {
   worker.postMessage({ type: "stop", id: ++requests });

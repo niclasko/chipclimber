@@ -1,19 +1,19 @@
 // Browse the training songs. The originals can only be heard when the page runs on your own computer,
 // where `chipclimber serve` reads them from the downloaded dataset.
-import { tempoToBpm } from "./prompt.js?v=15";
-import { Synth } from "./synth.js?v=15";
+import { tempoToBpm } from "./prompt.js?v=16";
+import { Synth } from "./synth.js?v=16";
 
 const $ = (id) => document.getElementById(id);
 // Each shelf is the music one cartridge learned from first.
 const SHELVES = {
   nes: {
-    file: "collection.json?v=15", local: "song", first: "Ice Climber", all: true,
+    file: "collection.json?v=16", local: "song", first: "Ice Climber", all: true,
     groups: "games", songs: "songs", listen: "Original", find: "Find a game or a song", example: "ice climber", tip: "Try part of a name, like \"zelda\" or \"boss\".",
     intro: (count) => `The model learned to write music from ${count} of these songs. Songs marked "never seen" were kept aside to test it, and those marked "left out" had no steady beat or were duplicates. Pick one, and the model writes a new song with the same mood, speed and feel. `
       + (canListen ? "This page runs on your own computer, so you can also play the originals." : "The originals belong to their owners, so you can browse them here but not hear them."),
   },
   world: {
-    file: "scores.json?v=15", local: "score", cart: "world",
+    file: "scores.json?v=16", local: "score", cart: "world",
     groups: "composers", songs: "pieces", listen: "Listen", find: "Find a composer or a piece", example: "bach", tip: "Try part of a name, like \"bach\" or \"waltz\".",
     intro: () => `Before the NES songs, the World Tour cartridge studied 10,110 public domain scores, rearranged for four voices. Many are hymns, choir pieces and old dance tunes. Pick one, and World Tour writes a new NES song with the same mood, speed and feel. `
       + (canListen ? "This page runs on your own computer, so you can also hear them as the model did." : "Titles are as the people who shared them wrote them."),

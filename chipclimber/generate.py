@@ -87,6 +87,7 @@ def generate(
     guidance: float = 2.5,
     steady: float | None = None,
     returns: float | None = None,
+    batch: int = MAX_BATCH,
 ) -> list[list[int]]:
     """Generate one song per entry in `controls`, as a batch.
 
@@ -104,8 +105,8 @@ def generate(
         returns = RETURNS if returns is None else returns
     if seed is not None:
         torch.manual_seed(seed)
-    if len(controls) > MAX_BATCH:  # large batches have crashed experimental GPU builds
-        parts = [controls[i : i + MAX_BATCH] for i in range(0, len(controls), MAX_BATCH)]
+    if len(controls) > batch:  # large batches have crashed experimental GPU builds
+        parts = [controls[i : i + batch] for i in range(0, len(controls), batch)]
         return [
             s
             for p in parts

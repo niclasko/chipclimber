@@ -1,5 +1,5 @@
 // A true story from Malmö, 1987 or thereabouts. One button, about one minute.
-import { anyPlayer, call, myPlayer, playerOf, remember } from "./social.js?v=15";
+import { anyPlayer, call, myPlayer, playerOf, remember } from "./social.js?v=16";
 
 const canvas = document.getElementById("stage");
 const g = canvas.getContext("2d");

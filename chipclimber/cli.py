@@ -95,6 +95,11 @@ def main() -> None:
     p.add_argument("--start-from", type=Path, help="begin with the weights of this checkpoint")
     p.add_argument("--resume", action="store_true", help="continue an interrupted run")
 
+    p = command("rehearse", "reward a planning model for bringing its melodies back")
+    p.add_argument("--minutes", type=float, default=70)
+    p.add_argument("--start-from", type=Path, required=True, help="the model that practises")
+    p.add_argument("--seed", type=int, default=0)
+
     p = command("generate", "write new songs as MIDI files")
     p.add_argument("--scene", choices=tk.SCENES, default="stage")
     p.add_argument("--mode", choices=tk.MODES, default="minor")
@@ -164,6 +169,10 @@ def main() -> None:
             args.start_from,
             **{name: getattr(args, name) for name in size},
         )
+    elif args.command == "rehearse":
+        from .rehearse import rehearse
+
+        rehearse(args.data, args.start_from, args.checkpoint.parent, args.minutes, seed=args.seed)
     elif args.command == "generate":
         from .generate import generate
         from .model import load, pick_device

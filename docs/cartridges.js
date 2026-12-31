@@ -4,7 +4,7 @@ export const CARTRIDGES = [
   {
     id: "original",
     name: "Chipclimber",
-    file: "model.bin?v=15",
+    file: "model.bin?v=16",
     size: "7.7 MB",
     line: "The original. Learned from 3,061 NES songs.",
     shell: { width: 20, main: "#8fa3c8", light: "#dfe9ff", dark: "#4a5a86" },
@@ -28,7 +28,7 @@ export const CARTRIDGES = [
   {
     id: "pocket",
     name: "Pocket Climber",
-    file: "pocket.bin?v=15",
+    file: "pocket.bin?v=16",
     size: "1.8 MB",
     line: "As many weights as the original, but nearly all are just -1, 0 or +1.",
     shell: { width: 16, main: "#f8b800", light: "#ffe08a", dark: "#a86c00" },
@@ -52,7 +52,7 @@ export const CARTRIDGES = [
   {
     id: "world",
     name: "World Tour",
-    file: "world.bin?v=15",
+    file: "world.bin?v=16",
     size: "7.7 MB",
     line: "Studied 10,110 public domain scores first, mostly classical, then the NES songs.",
     shell: { width: 20, main: "#00a844", light: "#9af0a0", dark: "#00542a" },
@@ -76,7 +76,7 @@ export const CARTRIDGES = [
   {
     id: "world-pocket",
     name: "World Tour Pocket",
-    file: "world-pocket.bin?v=15",
+    file: "world-pocket.bin?v=16",
     size: "1.8 MB",
     line: "World Tour with nearly every weight at -1, 0 or +1.",
     shell: { width: 16, main: "#00a844", light: "#9af0a0", dark: "#00542a" },
@@ -100,7 +100,7 @@ export const CARTRIDGES = [
   {
     id: "encore",
     name: "Encore",
-    file: "encore.bin?v=15",
+    file: "encore.bin?v=16",
     size: "7.9 MB",
     line: "Plans which bars come back, so melodies return more often.",
     shell: { width: 20, main: "#d82800", light: "#ff9a7a", dark: "#7a1000" },
@@ -124,7 +124,7 @@ export const CARTRIDGES = [
   {
     id: "maestro",
     name: "Maestro",
-    file: "maestro.bin?v=15",
+    file: "maestro.bin?v=16",
     size: "7.9 MB",
     line: "Plans the returning bars and a chord for every bar.",
     shell: { width: 20, main: "#6844fc", light: "#c0b0ff", dark: "#2c1a90" },
@@ -148,7 +148,7 @@ export const CARTRIDGES = [
   {
     id: "storyteller",
     name: "Storyteller",
-    file: "storyteller.bin?v=15",
+    file: "storyteller.bin?v=16",
     size: "8.0 MB",
     line: "Plans like Maestro, and also listens for words like catchy, jazzy or steady.",
     story: true, // knows the extra words and settings
@@ -168,6 +168,31 @@ export const CARTRIDGES = [
       "rwlllwllwlllwr",
       "rrrrrwllwrrrrr",
       "......rr......",
+    ],
+  },
+  {
+    id: "virtuoso",
+    name: "Virtuoso",
+    file: "virtuoso.bin?v=16",
+    size: "8.0 MB",
+    line: "Storyteller after practice: it wrote thousands of songs and learned from the best.",
+    story: true,
+    shell: { width: 20, main: "#00a8a8", light: "#9af4f0", dark: "#005058" },
+    colors: { ".": "#05051c", d: "#1b2f7d", y: "#f8b800", w: "#fcfcfc", o: "#e45c10", r: "#d82800" },
+    label: [
+      "d............d",
+      "dd....yy....dd",
+      ".dd...yy...dd.",
+      "..d..ywwy..d..",
+      ".yyyywwwwyyyy.",
+      "..yywwwwwwyy..",
+      "...yywwwwyy...",
+      "....ywwwwy....",
+      "...yywyywyy...",
+      "...yyo..oyy...",
+      "..yo......oy..",
+      "rrrrrrrrrrrrrr",
+      "oooooooooooooo",
     ],
   },
 ];
